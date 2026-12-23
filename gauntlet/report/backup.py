@@ -13,7 +13,7 @@ from gauntlet import config
 from gauntlet.data.client import single_instance
 from gauntlet.paper import db as records
 from gauntlet.report import health, status
-from gauntlet.repository import git
+from gauntlet.repository import GitError, git
 
 FOLDER = config.VAR / "backup"
 BRANCH = "records"
@@ -25,11 +25,8 @@ class BackupError(RuntimeError):
     pass
 
 
-def prepare() -> None:
-    """A separate clone that holds only the records branch."""
-    if (FOLDER / ".git").exists():
-        (FOLDER / ".git" / "index.lock").unlink(missing_ok=True)  # left by a crash: we hold the only lock
-        return
+def clone() -> None:
+    """A separate clone that holds only the records branch, replacing one that a crash has damaged."""
     remote, fresh = git("remote", "get-url", "origin"), FOLDER.with_name("backup.new")
     shutil.rmtree(fresh, ignore_errors=True)
     fresh.mkdir(parents=True)
@@ -40,6 +37,10 @@ def prepare() -> None:
     if git("ls-remote", "--heads", "origin", BRANCH, folder=fresh):
         git("fetch", "-q", "origin", BRANCH, folder=fresh)
         git("reset", "-q", "--hard", f"origin/{BRANCH}", folder=fresh)
+    old = FOLDER.with_name("backup.old")
+    shutil.rmtree(old, ignore_errors=True)
+    if FOLDER.exists():
+        FOLDER.rename(old)
     fresh.rename(FOLDER)
 
 
@@ -52,6 +53,8 @@ def save_log() -> None:
         raise BackupError("the trial log no longer starts with the backed-up copy")
     if text:
         saved.write_text(text)
+        last = json.loads(text.splitlines()[-1])
+        (FOLDER / "ledger.head").write_text(f"{last['n']} {last['hash']}")
 
 
 def save_paper() -> None:
@@ -69,7 +72,6 @@ def save_paper() -> None:
 
 
 def push() -> None:
-    prepare()
     save_log()
     save_paper()
     if config.REPORTS_DIR.exists():
@@ -85,7 +87,13 @@ def push() -> None:
 def run() -> None:
     with single_instance("backup", wait=True):
         try:
-            push()
+            if not (FOLDER / ".git").exists():
+                clone()
+            try:
+                push()
+            except GitError:  # a lock or a broken object left by a crash; the clone checks the network too
+                clone()
+                push()
         except Exception as e:
             status.beat("backup", f"{type(e).__name__}: {e}"[:300], ok=False)
             raise

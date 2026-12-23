@@ -29,7 +29,7 @@ class Health:
 
 
 CLOCK_ERROR = 60           # seconds; a time further in the future than this means a wrong clock
-SERVICES = ("contexts", "paper")
+SERVICES = ("contexts", "paper", "dashboard")
 
 
 def recent(age: float, limit: float) -> bool:
@@ -119,7 +119,8 @@ def missed_decisions() -> Health:
 
 def trial_log() -> Health:
     try:
-        return Health("Trial log", True, f"{len(ledger.read())} entries, hash chain intact")
+        entries = len(ledger.read())
+        return Health("Trial log", entries > 0, f"{entries} entries, hash chain intact")
     except (ledger.Tampered, KeyError, ValueError) as e:
         return Health("Trial log", False, str(e))
 

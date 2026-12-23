@@ -129,7 +129,7 @@ def judge_idea(strategy: strategies.Strategy, budget: Budget) -> str:
 
 def unfinished() -> list[str]:
     """Ideas that an earlier run left alive between two steps."""
-    judge.close_interrupted(ledger.read())
+    judge.close_interrupted()
     alive = (judge.IN_REVIEW, judge.PASSED_HISTORY)
     return [name for name, verdict in judge.labels().items() if verdict["label"] in alive]
 
@@ -145,18 +145,24 @@ def test_proposal(idea: dict, budget: Budget) -> tuple[str, str]:
     return name, judge_idea(save(name, idea, code), budget)
 
 
+def attempt(step):
+    """One bad idea must not end the search. Without Claude there is no search, so that error goes on."""
+    try:
+        return step()
+    except ClaudeError:
+        raise
+    except Exception as e:
+        return f"unusable: {type(e).__name__}: {e}"[:300]
+
+
 def search(count: int, budget: Budget, results: dict[str, str]) -> None:
     for name in unfinished():
-        results[name] = finish(strategies.load(name), budget)
+        results[name] = attempt(lambda name=name: finish(strategies.load(name), budget))
     example = (strategies.FOLDER / "premium_snapback" / "strategy.py").read_text()
     prompt = prompts.ideas(count, history_for_prompt(ledger.read()), example)
     for idea in claude_client.ask(prompt, prompts.IDEAS, budget)["ideas"][:count]:
-        try:
-            name, result = test_proposal(idea, budget)
-        except ClaudeError:
-            raise
-        except Exception as e:  # one bad idea must not end the search
-            name, result = str(idea.get("name"))[:40], f"unusable: {type(e).__name__}: {e}"[:300]
+        outcome = attempt(lambda idea=idea: test_proposal(idea, budget))
+        name, result = outcome if isinstance(outcome, tuple) else (str(idea.get("name"))[:40], outcome)
         results[name] = result
 
 

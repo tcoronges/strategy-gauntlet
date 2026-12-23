@@ -26,9 +26,9 @@ def search(count: int | None) -> str:
         return f"tested {len(result['results'])} ideas"
     if result["reason"].startswith("paused"):
         raise RuntimeError(result["reason"])  # the owner has to decide what happens next
-    before = status.read("weekly")
+    before = status.read("search")
     if before and not before["ok"]:
-        raise RuntimeError(f"{before['note']} (not repeated: {result['reason']})"[:300])
+        raise RuntimeError(before["note"])
     return f"no search: {result['reason']}"
 
 
@@ -36,8 +36,10 @@ def run(count: int | None = None) -> None:
     failed, note = [], ""
     try:
         note = search(count)
+        status.beat("search", note)
     except Exception as e:
         traceback.print_exc()
+        status.beat("search", str(e)[:300], ok=False)  # stays until a search succeeds
         failed.append(f"idea search: {e}"[:300])
     for name, step in (("publishing ideas", publish_ideas), ("weekly report", weekly.write)):
         try:

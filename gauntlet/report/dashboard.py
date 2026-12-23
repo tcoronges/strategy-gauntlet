@@ -15,6 +15,7 @@ from pathlib import Path
 
 from gauntlet.config import settings
 from gauntlet.report import summary, weekly
+from gauntlet.report.status import beat
 
 PAGE = Path(__file__).parent / "page"
 FILES = {
@@ -69,4 +70,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     host = os.environ.get("GAUNTLET_DASHBOARD_HOST", settings()["dashboard"]["host"])
-    ThreadingHTTPServer((host, settings()["dashboard"]["port"]), Handler).serve_forever()
+    server = ThreadingHTTPServer((host, settings()["dashboard"]["port"]), Handler)
+    beat("dashboard", "started")  # tells the health check which version is running
+    server.serve_forever()

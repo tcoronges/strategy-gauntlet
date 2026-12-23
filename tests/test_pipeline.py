@@ -137,3 +137,13 @@ def test_claude_never_sees_locked_numbers(claude, monkeypatch):
 def test_call_budget_is_a_hard_stop(monkeypatch):
     with pytest.raises(ClaudeError, match="used all"):
         claude_client.ask("hi", {}, Budget(0))
+
+
+def test_an_idea_that_cannot_be_finished_does_not_block_new_ones(claude, monkeypatch):
+    judged(monkeypatch)
+    s = pipeline.save("stuck", {**IDEA, "title": "x"}, CODE.replace("0.1", "0.3"))
+    judge.test_development(s)
+    (strategies.FOLDER / "stuck" / "strategy.py").unlink()
+    claude += [{"ideas": [IDEA]}, {"fatal": False, "argument": "x"}]
+    results = pipeline.run()["results"]
+    assert results["stuck"].startswith("unusable") and results["my_idea"] == judge.PASSED_HISTORY

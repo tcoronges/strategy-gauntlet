@@ -91,8 +91,10 @@ def test_backup_survives_leftovers_of_a_crash(github):
     (backup.FOLDER / ".git" / "index.lock").touch()
     with open(config.LEDGER, "a") as f:
         f.write('{"cut short')
-    backup.run()
+    backup.run()  # the lock makes git fail, so the folder is cloned again
     assert saved(github, "ledger.jsonl").count("\n") == 1 and "cut" not in saved(github, "ledger.jsonl")
+    assert saved(github, "ledger.head") == config.LEDGER.with_suffix(".head").read_text()
+    assert not (backup.FOLDER / ".git" / "index.lock").exists()
 
 
 def test_lost_paper_records_never_replace_the_saved_ones(github):
@@ -153,12 +155,34 @@ def test_a_skipped_search_does_not_hide_an_earlier_failure(monkeypatch):
     skipped = {"ran": False, "reason": "the weekly limit on runs has been reached", "results": {}}
     monkeypatch.setattr(job.pipeline, "run", lambda count: skipped)
     assert "weekly limit" in job.search(None)
-    status.beat("weekly", "Claude is not logged in", ok=False)
+    status.beat("search", "Claude is not logged in", ok=False)
     with pytest.raises(RuntimeError, match="not logged in"):
         job.search(None)
     monkeypatch.setattr(job.pipeline, "run", lambda count: {**skipped, "reason": "paused: 30 ideas"})
     with pytest.raises(RuntimeError, match="paused"):
         job.search(None)
+
+
+def test_a_publishing_failure_is_gone_once_publishing_works(monkeypatch):
+    def fail():
+        raise RuntimeError("GitHub is down")
+
+    monkeypatch.setattr(job, "search", lambda count: "tested 1 ideas")
+    monkeypatch.setattr(job.weekly, "write", lambda: None)
+    monkeypatch.setattr(job.backup, "run", lambda: None)
+    monkeypatch.setattr(job, "publish_ideas", fail)
+    with pytest.raises(SystemExit, match="GitHub is down"):
+        job.run()
+    assert status.read("search")["ok"] and not status.read("weekly")["ok"]
+    monkeypatch.setattr(job, "publish_ideas", lambda: None)
+    job.run()
+    assert status.read("weekly")["ok"]
+
+
+def test_an_empty_trial_log_is_not_healthy():
+    assert not health.trial_log().ok
+    ledger.append("note", x=1)
+    assert health.trial_log().ok
 
 
 def test_watchdog_fails_on_old_or_bad_status(watchdog):
