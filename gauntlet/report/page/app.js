@@ -58,17 +58,24 @@ function drawBanner() {
 
 // --- chart: paper equity against the S&P 500, both starting at 0% --------------------------------
 
+/** The nearest round number above `rough`: 1, 2 or 5 times a power of ten. */
+function tickStep(rough) {
+  const power = 10 ** Math.floor(Math.log10(rough));
+  return [1, 2, 5, 10].find((m) => m * power >= rough) * power;
+}
+
 function chart(name, f) {
   const [width, height, left, right, top, bottom] = [960, 240, 52, 12, 12, 26];
   const values = [...f.curve, ...f.sp500_curve].map((v) => v - 1);
-  const pad = Math.max(0.005, (Math.max(...values) - Math.min(...values)) * 0.1);
-  const [low, high] = [Math.min(...values) - pad, Math.max(...values) + pad];
+  const step = tickStep(Math.max(0.01, Math.max(...values) - Math.min(...values)) / 4);
+  const low = Math.floor(Math.min(...values) / step) * step;
+  const high = Math.max(low + step, Math.ceil(Math.max(...values) / step) * step);
   const x = (i) => left + (i / (f.dates.length - 1)) * (width - left - right);
   const y = (v) => top + ((high - v) / (high - low)) * (height - top - bottom);
   const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", tabindex: 0,
     "aria-label": `${name} against the S&P 500 since ${f.dates[0]}` });
-  for (let i = 0; i <= 4; i++) {
-    const v = low + ((high - low) * i) / 4;
+  for (let i = 0; i <= Math.round((high - low) / step); i++) {
+    const v = low + step * i;
     root.append(svg("line", { class: "grid", x1: left, x2: width - right, y1: y(v), y2: y(v) }));
     root.append(svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, percent(v)));
   }
@@ -135,6 +142,11 @@ function tiles() {
     tile(ready, "Ready for real money", ready ? "see below" : "nothing has earned it"));
 }
 
+function checkValue(name, value) {
+  if (name === "days" || name === "round trips") return number(value, 0);
+  return name === "p-value" ? number(value, 3) : percent(value, 2);
+}
+
 function account(a) {
   const f = a.forward;
   const needed = a.days_needed || 0;
@@ -155,7 +167,8 @@ function account(a) {
   }
   if (a.checks.length && a.is_strategy) {
     card.append(table([text("To become ready for real money"), num("Now"), num("Needed"), text("")],
-      a.checks.map((c) => [c.name, number(c.value, 3), number(c.limit, 3), c.passed ? "✓ met" : "not yet"])));
+      a.checks.map((c) => [c.name, checkValue(c.name, c.value), checkValue(c.name, c.limit),
+        c.passed ? "✓ met" : "not yet"])));
   }
   if (a.comparison) card.append(comparison(a.comparison));
   return card;
@@ -187,7 +200,7 @@ function strategyRow(s) {
 function strategies() {
   if (!data.strategies.length) return el("div", "card", "Nothing has been tested yet.");
   return el("div", "card", table([text("Strategy"), text("Label"), num("Return"), num("S&P 500"), num("Worst drop"),
-    num("S&P's"), num("Sharpe"), num("S&P's"), num("BTC beta"), num("S&P beta"), text("Why")],
+    num("S&P drop"), num("Sharpe"), num("S&P Sharpe"), num("BTC beta"), num("S&P beta"), text("Why")],
   data.strategies.map(strategyRow)),
   el("p", "quiet", "Development history only, whole bankroll, after all costs. Passing here is not proof. "
     + `${data.locked_looks} looks at the locked history used; the next one must reach p ≤ ${number(data.next_locked_p, 4)}.`));

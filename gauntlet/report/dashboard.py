@@ -7,6 +7,7 @@ it holds gets old, so a dead machine cannot look healthy.
 """
 
 import json
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -67,5 +68,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    address = (settings()["dashboard"]["host"], settings()["dashboard"]["port"])
-    ThreadingHTTPServer(address, Handler).serve_forever()
+    host = os.environ.get("GAUNTLET_DASHBOARD_HOST", settings()["dashboard"]["host"])
+    ThreadingHTTPServer((host, settings()["dashboard"]["port"]), Handler).serve_forever()
