@@ -59,3 +59,40 @@ def test_peeking_at_the_future_is_caught():
 def test_honest_strategy_passes_the_same_check():
     panel = make_panel(np.full((80, 3), 100.0))
     causality.check(GOOD, {"size": 0.1}, panel, run_strategy(GOOD, {"size": 0.1}, panel))
+
+
+def noisy_panel(bars=80, coins=3):
+    rng = np.random.default_rng(0)
+    return make_panel(100 * np.exp(np.cumsum(rng.normal(0, 0.01, (bars, coins)), axis=0)))
+
+
+@pytest.mark.parametrize("when", ["np.arange(len(panel.hour)) < 100",
+                                  "(panel.weekday == 0) & (panel.hour == 0)"])
+def test_rare_or_early_peeking_is_caught(when):
+    code = f"""
+PARAMS = {{"size": 0.1}}
+def weights(panel, p):
+    ahead = np.vstack([panel.close[1:], panel.close[-1:]]) / panel.close - 1
+    use = {when}
+    return p["size"] * np.sign(ahead) * use[:, None]
+"""
+    panel = noisy_panel(bars=700)
+    with pytest.raises(causality.LooksAhead):
+        causality.check(code, {"size": 0.1}, panel, run_strategy(code, {"size": 0.1}, panel))
+
+
+def test_columns_are_shuffled_but_results_come_back_in_place():
+    code = body("return np.where(np.arange(panel.shape[1]) == panel.btc, 0.2, 0.0) + 0 * panel.close")
+    panel = noisy_panel(coins=12)
+    w = run_strategy(code, {"a": 1}, panel)
+    assert (w[:, 0] == 0.2).all() and (w[:, 1:] == 0).all()
+    first = body("return np.where(np.arange(panel.shape[1]) == 0, 0.2, 0.0) + 0 * panel.close")
+    picked = {int(run_strategy(first + f"# {k}\n", {"a": 1}, panel)[0].argmax()) for k in range(4)}
+    assert picked != {0}
+
+
+def test_memory_does_not_carry_over_between_slices():
+    code = 'PARAMS = {"a": 1}\nSEEN = []\ndef weights(panel, p):\n    SEEN.append(1)\n' \
+           "    return np.full(panel.shape, float(len(SEEN)))\n"
+    panel = noisy_panel(bars=700)
+    causality.check(code, {"a": 1}, panel, run_strategy(code, {"a": 1}, panel))

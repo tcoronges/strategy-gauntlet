@@ -2,13 +2,15 @@
 
 Strategy files may be written by an AI, so they are checked against an allow-list (no imports, no
 files, no network, no private attributes) and executed in a separate process with an empty
-environment and hard limits on memory and time. The process receives arrays and returns weights.
+environment, hard limits on memory and time, and the operating-system walls in confine.py. The
+process receives arrays and returns weights.
 
 A strategy file defines PARAMS (a dict of numbers) and weights(panel, p) -> array [bars, coins].
 """
 
 import ast
 import builtins
+import hashlib
 import math
 import resource
 import subprocess
@@ -20,6 +22,7 @@ import numpy as np
 
 from gauntlet.config import HOUR_MS, bar_ms
 from gauntlet.data.panel import Panel
+from gauntlet.engine import confine
 
 MEMORY_BYTES = 1_200_000_000
 CPU_SECONDS = 240
@@ -35,7 +38,7 @@ MATH_NAMES = {"ceil", "e", "exp", "floor", "inf", "isfinite", "isnan", "log", "n
 NUMPY_NAMES = set(
     "abs absolute add all any arange argmax argmin argpartition argsort array array_equal asarray "
     "average bincount bool bool_ broadcast_to ceil clip column_stack concatenate convolve corrcoef "
-    "count_nonzero cov cross cumprod cumsum diff digitize divide dot dtype empty errstate "
+    "count_nonzero cov cross cumprod cumsum diff digitize divide dot empty "
     "expand_dims eye fill flatnonzero flip float32 float64 full full_like greater histogram hstack "
     "int32 int64 interp isinf less linspace log1p log2 logical_and logical_not "
     "logical_or maximum mean median minimum mod multiply nan_to_num nanargmax nanargmin "
@@ -50,8 +53,14 @@ OTHER_ATTRIBUTES = {"append", "pop", "items", "keys", "values", "get", "add", "d
 PANEL_FIELDS = ("open", "high", "low", "close", "volume", "premium", "premium_mean", "funding", "alive")
 PANEL_NAMES = {*PANEL_FIELDS, "day_volume", "hour", "weekday", "btc", "eth", "shape"}
 ALLOWED_ATTRIBUTES = NUMPY_NAMES | MATH_NAMES | OTHER_ATTRIBUTES | PANEL_NAMES
-FORBIDDEN_NODES = (ast.Import, ast.ImportFrom, ast.ClassDef, ast.AsyncFunctionDef, ast.Await, ast.Global,
-                   ast.Nonlocal, ast.Try, ast.With, ast.AsyncWith, ast.Yield, ast.YieldFrom, ast.Delete)
+ALLOWED_NODES = (
+    ast.Module, ast.FunctionDef, ast.arguments, ast.arg, ast.Return, ast.Assign, ast.AugAssign, ast.For,
+    ast.While, ast.If, ast.Expr, ast.Break, ast.Continue, ast.Pass, ast.Raise, ast.BoolOp, ast.boolop,
+    ast.BinOp, ast.operator, ast.UnaryOp, ast.unaryop, ast.Lambda, ast.IfExp, ast.Dict, ast.Set,
+    ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.comprehension, ast.Compare, ast.cmpop,
+    ast.Call, ast.keyword, ast.Constant, ast.Attribute, ast.Subscript, ast.Starred, ast.Name, ast.List,
+    ast.Tuple, ast.Slice, ast.expr_context,
+)
 
 
 class UnsafeCode(ValueError):
@@ -77,7 +86,7 @@ def check_code(code: str) -> ast.Module:
     tree = ast.parse(code)
     for node in ast.walk(tree):
         where = f"line {getattr(node, 'lineno', '?')}"
-        if isinstance(node, FORBIDDEN_NODES):
+        if not isinstance(node, ALLOWED_NODES):
             raise UnsafeCode(f"{where}: {type(node).__name__} is not allowed")
         if isinstance(node, ast.Attribute) and node.attr not in ALLOWED_ATTRIBUTES:
             raise UnsafeCode(f"{where}: attribute .{node.attr} is not allowed")
@@ -126,17 +135,33 @@ def _limit_resources() -> None:
         resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
 
 
+def column_order(code: str, coins: tuple[str, ...]) -> np.ndarray:
+    """Hide which column is which coin. The order depends on the code, so no file can rely on it."""
+    salt = hashlib.sha256(code.encode()).hexdigest()
+    return np.argsort([hashlib.sha256(f"{salt}{coin}".encode()).hexdigest() for coin in coins])
+
+
 def run_strategy(code: str, params: dict, panel: Panel) -> np.ndarray:
     """Check the code, run it in a separate process, return its target weights."""
+    n = len(panel.t)
+    return run_ranges(code, params, panel, [(0, n)], n)[0]
+
+
+def run_ranges(
+    code: str, params: dict, panel: Panel, ranges: list[tuple[int, int]], tail: int
+) -> list[np.ndarray]:
+    """Run the strategy on several slices of history; return the last `tail` rows of each result."""
     check_code(code)
-    with tempfile.TemporaryDirectory() as folder:
-        work = Path(folder)
-        np.savez(work / "in.npz", **view_arrays(panel))
-        (work / "strategy.py").write_text(code)
-        (work / "params.txt").write_text(repr(params))
+    order = column_order(code, panel.coins)
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name).resolve()
+        np.savez(folder / "in.npz", **view_arrays(panel.columns(order)))
+        (folder / "strategy.py").write_text(code)
+        (folder / "job.txt").write_text(repr({"params": params, "ranges": ranges, "tail": tail}))
+        prefix = confine.macos_prefix(folder) if sys.platform == "darwin" else []
         try:
             done = subprocess.run(
-                [sys.executable, "-I", "-m", "gauntlet.engine.sandbox", folder],
+                [*prefix, sys.executable, "-I", "-m", "gauntlet.engine.sandbox", str(folder)],
                 env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
                 cwd=folder, capture_output=True, text=True,
                 timeout=CPU_SECONDS * 2, preexec_fn=_limit_resources,
@@ -144,26 +169,39 @@ def run_strategy(code: str, params: dict, panel: Panel) -> np.ndarray:
         except subprocess.TimeoutExpired as e:
             raise StrategyError("timed out") from e
         if done.returncode != 0:
-            tail = done.stderr.strip().splitlines()[-1:] or [f"exit code {done.returncode}"]
-            raise StrategyError(tail[0][:500])
-        weights = np.load(work / "out.npy")
-    if weights.shape != panel.shape:
-        raise StrategyError(f"weights have shape {weights.shape}, expected {panel.shape}")
-    return weights
+            last = done.stderr.strip().splitlines()[-1:] or [f"exit code {done.returncode}"]
+            raise StrategyError(last[0][:500])
+        results = [np.load(folder / f"out{k}.npy") for k in range(len(ranges))]
+    out = []
+    for weights, (start, stop) in zip(results, ranges, strict=True):
+        expected = (min(tail, stop - start), len(panel.coins))
+        if weights.shape != expected:
+            raise StrategyError(f"weights have shape {weights.shape}, expected {expected}")
+        restored = np.empty_like(weights)
+        restored[:, order] = weights
+        out.append(restored)
+    return out
 
 
-def _child(folder: str) -> None:
-    work = Path(folder)
-    code = (work / "strategy.py").read_text()
-    arrays = dict(np.load(work / "in.npz"))
+def _child(folder: Path) -> None:
+    code = (folder / "strategy.py").read_text()
+    job = ast.literal_eval((folder / "job.txt").read_text())
+    arrays = dict(np.load(folder / "in.npz"))
     for a in arrays.values():
         a.setflags(write=False)
-    scope = {"__builtins__": SAFE_BUILTINS, "np": np, "math": math}
-    exec(compile(check_code(code), "strategy.py", "exec"), scope)
-    params = ast.literal_eval((work / "params.txt").read_text())
-    result = np.asarray(scope["weights"](View(arrays), params), dtype=np.float64)
-    np.save(work / "out.npy", result)
+    program = compile(check_code(code), "strategy.py", "exec")
+    if sys.platform == "linux":
+        confine.lock_linux(folder)
+    for k, (start, stop) in enumerate(job["ranges"]):
+        # A fresh scope each time, so nothing remembered from one slice can reach the next.
+        scope = {"__builtins__": SAFE_BUILTINS, "np": np, "math": math}
+        exec(program, scope)
+        view = View({name: a[start:stop] if a.ndim else a for name, a in arrays.items()})
+        result = np.asarray(scope["weights"](view, dict(job["params"])), dtype=np.float64)
+        if result.shape != view.shape:
+            raise ValueError(f"weights have shape {result.shape}, expected {view.shape}")
+        np.save(folder / f"out{k}.npy", result[-job["tail"] :])
 
 
 if __name__ == "__main__":
-    _child(sys.argv[1])
+    _child(Path(sys.argv[1]))
