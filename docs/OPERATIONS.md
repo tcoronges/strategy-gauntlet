@@ -53,7 +53,8 @@ Every step refuses to run out of order. Do this on the machine that holds the tr
 ## Restore after losing the machine
 
 1. Clone the repository and run `deploy/install.sh --no-start`.
-2. `git clone --branch records` the same repository elsewhere and copy `ledger.jsonl` to `var/`.
+2. `git clone --branch records` the same repository elsewhere and copy `ledger.jsonl` and
+   `ledger.head` to `var/`. Set `git config user.name` and `user.email` in the main clone; the weekly job commits.
 3. Restore `market.db` and `vault/locked.db` from the laptop copy. The judge checks the vault against the
    fingerprint in the log. Without a copy, download again with `python -m gauntlet.data.backfill` and seal.
 4. Paper records are in `paper/*.jsonl` on the same branch, one file per table.

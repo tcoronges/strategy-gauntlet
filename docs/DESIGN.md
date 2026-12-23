@@ -56,15 +56,24 @@ Trying many ideas guarantees that one looks good by luck. So:
 
 Measured on simulated strategies (20% yearly volatility, fat tails). A true Sharpe ratio of 1 is good, 2 is rare.
 
-| True Sharpe | Passes the first locked look | Passes a year of paper trading |
-|---|---|---|
-| 0 | 4% | 3% |
-| 1 | 14% | 20% |
-| 2 | 37% | 54% |
-| 3 | 65% | 86% |
+| True Sharpe | Passes the development test as attempt 15 | Passes the first locked look | Passes a year of paper trading | Passes all three |
+|---|---|---|---|---|
+| 0 | 0.1% | 4% | 3% | about 0% |
+| 1 | 2% | 14% | 20% | 0.1% |
+| 2 | 22% | 37% | 54% | 4.5% |
+| 3 | 67% | 65% | 86% | 39% |
 
-So "nothing passed" means that nothing far better than the market was found. A modest real edge would usually be
-rejected too. That is the price of rarely being fooled with eight months of locked history.
+The attacks and the kill rules lower these chances further. So "nothing passed" means that nothing far better
+than the market was found. A modest real edge would usually be rejected too. That is the price of rarely being
+fooled with eight months of locked history.
+
+Wild strategies are punished twice. With a true Sharpe ratio of 2, the 20% drawdown limit is met 87%, 52% and
+19% of the time at a yearly volatility of 20%, 30% and 40%, and the kill rules stop 5%, 22% and 53% within a year.
+
+**Rare disasters are the weak spot.** The promise of "under 10% false passes" holds for ordinary returns. A
+strategy with no edge that loses about 20% on one day in 200 passes the locked test about 30% of the time when
+no such day falls in it. The development test (about 5%) and a year of paper trading (16%) also have to be
+passed, which leaves about 0.2% for the whole path.
 
 No test on returns can see a disaster that has not happened yet. A strategy that quietly risks a crash once
 every few years can pass everything here. That is one reason for the kill rules, and for starting small.
@@ -75,6 +84,9 @@ A paper account is stopped for good at a 25% fall from its peak, a 10% loss in a
 than the backtest (all of them together, or the latest 40). A strategy that behaves exactly like its backtest
 has about a 7% chance of being stopped by mistake within 100 trades, and 16% within 400. One whose edge is
 gone is stopped within 100 trades about half of the time, and within 400 trades about 90% of the time.
+Both numbers depend on the strategy. If the average trade is small next to the spread of results (0.4% against
+4%), a lost edge is noticed only about 25% of the time by 100 trades and 55% by 400, and across the shapes tried
+the false stops by 400 trades ranged from 1% to 45%.
 
 ## What the AI can and cannot do
 
@@ -110,3 +122,16 @@ found, all fixed and covered by tests:
 - Lost records would have replaced their own backup, and a crash could leave the backup stuck.
 - A bar or funding rate that the venue published late was skipped for ever.
 - A malformed idea ended the whole weekly search, and an idea cut off between two steps was forgotten.
+
+A second round attacked the fixes and found more, also fixed before the first strategy was judged:
+
+- Slow answers from the venue, or one strategy that hangs, could hold up the kill rules for minutes.
+- An account killed while its forward test was being computed could still get the final label.
+- A choice could be hidden in a sum of allowed numbers or inside a piece of text.
+- A BTC/ETH pair counted as a hedge, so the attack that removes the best coin did not touch it.
+- An honest strategy with few settings could never pass, because four nearby settings were required. The
+  minimum is now two. This is the only pass rule changed after it was first written, and it was changed before
+  any strategy had been tested.
+- An idea tested under older rules could wait for its locked look for ever.
+- A failed publication or a stuck idea kept the weekly job red or blocked after the cause was gone.
+- One coin that could not be downloaded stopped the update of all the others.
