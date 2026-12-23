@@ -154,3 +154,9 @@ def test_the_names_of_settings_cannot_carry_numbers():
         check_code(GOOD.replace('"size": 0.1', '"0.0372": 1.0, "size": 0.1'))
     with pytest.raises(StrategyError):
         run_strategy(body("x = [k for k in p]"), {"a": 1}, make_panel([1.0, 2.0]))
+
+
+@pytest.mark.parametrize("call", ["sum(axis=1)", "mean(axis=1)", "std(axis=1)", "any(axis=1)", "all()",
+                                  "min(axis=1)", "max()", "prod()", "clip(0, 1)", "round(2)", "argsort()"])
+def test_array_methods_work_on_their_first_use(call):
+    run_strategy(body(f"x = panel.close.{call}"), {"a": 1}, make_panel(np.ones((5, 3))))

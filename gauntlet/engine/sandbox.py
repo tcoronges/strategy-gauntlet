@@ -11,6 +11,7 @@ A strategy file defines PARAMS (a dict of numbers) and weights(panel, p) -> arra
 import ast
 import builtins
 import hashlib
+import importlib
 import math
 import resource
 import subprocess
@@ -79,6 +80,16 @@ class UnsafeCode(ValueError):
 
 class StrategyError(RuntimeError):
     pass
+
+
+def _import_for_numpy(name: str, *_):
+    """numpy loads some of its own parts on first use, through the builtins of whoever called it.
+
+    Strategy code cannot reach this: it may not contain imports or names that start with an underscore.
+    """
+    if name.split(".")[0] != "numpy":
+        raise ImportError(f"{name} is not available")
+    return importlib.import_module(name)
 
 
 class View:
@@ -283,7 +294,7 @@ def _child(folder: Path) -> None:
         confine.lock_linux(folder)
     for k, (start, stop) in enumerate(job["ranges"]):
         # A fresh scope each time, so nothing remembered from one slice can reach the next.
-        scope = {"__builtins__": SAFE_BUILTINS, "np": np, "math": math}
+        scope = {"__builtins__": {**SAFE_BUILTINS, "__import__": _import_for_numpy}, "np": np, "math": math}
         exec(program, scope)
         view = View({name: a[start:stop] if a.ndim else a for name, a in arrays.items()})
         expected = view.shape
