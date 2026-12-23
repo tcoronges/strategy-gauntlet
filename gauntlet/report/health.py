@@ -54,6 +54,15 @@ def heartbeat(label: str, name: str, limit: float) -> Health:
     return Health(label, ok, f"{'last ran' if beat['ok'] else 'failed'} {ago(age)}. {beat['note']}".strip())
 
 
+def weekly_search(limit: float) -> Health:
+    """Before its first turn the job is not overdue, unless the machine itself is older than the limit."""
+    entries = ledger.read()
+    if status.read("weekly") is None and entries:
+        age = time.time() - entries[0]["t"] / 1000
+        return Health("Weekly idea search", recent(age, limit), "has not had its first turn yet")
+    return heartbeat("Weekly idea search", "weekly", limit)
+
+
 def market_history() -> Health:
     """Prices and funding of nearly every live coin must be recent and without holes."""
     now, day = int(time.time() * 1000), DAY_MS
@@ -156,7 +165,7 @@ def check() -> list[Health]:
         benchmark,
         lambda: heartbeat("Daily job", "daily", limit["max_backup_age_hours"] * 3600),
         lambda: heartbeat("Backup to GitHub", "backup", limit["max_backup_age_hours"] * 3600),
-        lambda: heartbeat("Weekly idea search", "weekly", limit["max_weekly_age_days"] * 86400),
+        lambda: weekly_search(limit["max_weekly_age_days"] * 86400),
         trial_log,
         matches_repository,
         disk,

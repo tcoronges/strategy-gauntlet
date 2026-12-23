@@ -38,6 +38,15 @@ def test_health_without_any_data_is_bad_and_does_not_crash():
     assert not checks["Live prices"] and not checks["Paper trader"] and len(checks) >= 12
 
 
+def test_the_weekly_search_is_only_overdue_after_its_first_turn(monkeypatch):
+    assert not health.weekly_search(8 * 86400).ok  # nothing was ever set up
+    ledger.append("earlier_work", attempts=1, ideas=[])
+    assert health.weekly_search(8 * 86400).ok
+    later = time.time() + 9 * 86400
+    monkeypatch.setattr(health.time, "time", lambda: later)
+    assert not health.weekly_search(8 * 86400).ok
+
+
 def test_a_damaged_trial_log_turns_health_red():
     ledger.append("note", x=1)
     config.LEDGER.write_text(config.LEDGER.read_text().replace('"x": 1', '"x": 2'))
