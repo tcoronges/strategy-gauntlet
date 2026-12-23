@@ -42,7 +42,8 @@ CRITIC = {
 
 INTERFACE = f"""
 The file defines PARAMS (a dict of plain numbers) and weights(panel, p). Every number that is a choice must
-be in PARAMS; the only numbers allowed elsewhere are 0, 0.5, 1, 2, 4, 6, 24, 100 and guards of 1e-6 or less.
+be in PARAMS; the only numbers allowed elsewhere are 0, 0.5, 1, 2, 4, 6, 24, 100 and guards of 1e-6 or less,
+and sums or products of constants must come to one of those too. Text may only be a PARAMS name or an option.
 weights returns a float array [bars, coins] of target positions as a fraction of the bankroll: 0.2 is 20%
 long, -0.2 is 20% short.
 Bars are 4 hours. Row i is decided at the close of bar i and traded during bar i+1. An order is sent only

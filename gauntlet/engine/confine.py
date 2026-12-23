@@ -28,6 +28,8 @@ FORBIDDEN_CALLS = (
     62, 200, 234, 129, 297,         # kill, tkill, tgkill, and queued signals
     90, 91, 92, 93, 94, 260, 268, 452,  # chmod and chown in all forms
     101, 310, 311, 425, 434,        # ptrace, process memory, io_uring, pidfd_open
+    141, 203, 302,                  # priority, processors and limits of other processes
+    29, 30, 31, 250,                # shared memory, keys
 )
 
 

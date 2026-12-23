@@ -27,6 +27,7 @@ from gauntlet.engine import confine
 MEMORY_BYTES = 900_000_000
 FILE_BYTES = 100_000_000
 CPU_SECONDS = 240
+WALL_SECONDS = 480
 
 SAFE_BUILTINS = {
     name: getattr(builtins, name)
@@ -67,6 +68,8 @@ ALLOWED_NODES = (
 # Numbers that describe the data rather than a choice: indexes, halves, bars and hours in a day.
 # Any other number must be in PARAMS, where the "nearby settings" attack can move it.
 PLAIN_NUMBERS = {0, 0.5, 1, 2, 4, 6, 24, 100}
+ARITHMETIC = (ast.Constant, ast.BinOp, ast.UnaryOp, ast.operator, ast.unaryop)
+SLOW = (ast.Pow, ast.LShift)  # could take for ever to work out
 SMALLEST_CHOICE = 1e-6     # below this a number only avoids dividing by zero
 
 
@@ -101,8 +104,6 @@ def check_code(code: str) -> ast.Module:
             raise UnsafeCode(f"{where}: attributes cannot be assigned")
         if isinstance(node, ast.Name) and node.id.startswith("_"):
             raise UnsafeCode(f"{where}: name {node.id} is not allowed")
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and "__" in node.value:
-            raise UnsafeCode(f"{where}: suspicious string")
     for node in tree.body:
         docstring = isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
         if not (docstring or isinstance(node, (ast.FunctionDef, ast.Assign))):
@@ -110,18 +111,49 @@ def check_code(code: str) -> ast.Module:
     names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     if "weights" not in names:
         raise UnsafeCode("the file must define weights(panel, p)")
-    read_params(code)
+    params = read_params(code)
     for node in tree.body:
         if not (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PARAMS"):
             _require_plain_numbers(node)
+            _require_plain_strings(node, set(params))
     return tree
 
 
 def _require_plain_numbers(tree: ast.AST) -> None:
+    """No hidden choices, neither written out nor put together from other numbers."""
     for node in ast.walk(tree):
-        value = getattr(node, "value", None) if isinstance(node, ast.Constant) else None
-        if type(value) in (int, float) and value not in PLAIN_NUMBERS and value > SMALLEST_CHOICE:
+        if not isinstance(node, (ast.Constant, ast.BinOp)):
+            continue
+        parts = list(ast.walk(node))
+        if not all(isinstance(n, ARITHMETIC) for n in parts):
+            continue
+        simple = all(type(n.value) in (int, float) for n in parts if isinstance(n, ast.Constant))
+        if isinstance(node, ast.BinOp) and (not simple or any(isinstance(n, SLOW) for n in parts)):
+            raise UnsafeCode(f"line {node.lineno}: this calculation with constants is not allowed")
+        if not simple:
+            continue  # text and True, False or None
+        try:
+            value = eval(compile(ast.Expression(node), "constant", "eval"), {"__builtins__": {}})
+        except ArithmeticError:
+            value = math.nan
+        if abs(value) not in PLAIN_NUMBERS and not abs(value) <= SMALLEST_CHOICE:
             raise UnsafeCode(f"line {node.lineno}: the number {value} must be a named entry in PARAMS")
+
+
+def _require_plain_strings(tree: ast.AST, names: set[str]) -> None:
+    """Text is for PARAMS names, options such as kind="stable", comments and errors, never for numbers."""
+    free = set()
+    for node in ast.walk(tree):
+        comment = isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+        if comment or isinstance(node, ast.Raise):
+            free |= {id(n) for n in ast.walk(node)}
+    for node in ast.walk(tree):
+        text = getattr(node, "value", None) if isinstance(node, ast.Constant) else ""
+        if isinstance(text, (bytes, complex)) or (
+            isinstance(text, str) and text and id(node) not in free and text not in names
+            and not (text.replace("_", "").isalpha() and len(text) <= 20 and "__" not in text)
+        ):
+            raise UnsafeCode(f"line {node.lineno}: this text is not allowed")
 
 
 def read_params(code: str) -> dict[str, float]:
@@ -167,14 +199,15 @@ def column_order(code: str, coins: tuple[str, ...]) -> np.ndarray:
     return np.argsort([hashlib.sha256(f"{salt}{coin}".encode()).hexdigest() for coin in coins])
 
 
-def run_strategy(code: str, params: dict, panel: Panel) -> np.ndarray:
+def run_strategy(code: str, params: dict, panel: Panel, seconds: float = WALL_SECONDS) -> np.ndarray:
     """Check the code, run it in a separate process, return its target weights."""
     n = len(panel.t)
-    return run_ranges(code, params, panel, [(0, n)], n)[0]
+    return run_ranges(code, params, panel, [(0, n)], n, seconds)[0]
 
 
 def run_ranges(
-    code: str, params: dict, panel: Panel, ranges: list[tuple[int, int]], tail: int
+    code: str, params: dict, panel: Panel, ranges: list[tuple[int, int]], tail: int,
+    seconds: float = WALL_SECONDS,
 ) -> list[np.ndarray]:
     """Run the strategy on several slices of history; return the last `tail` rows of each result."""
     check_code(code)
@@ -191,7 +224,7 @@ def run_ranges(
                     [*prefix, sys.executable, "-I", "-m", "gauntlet.engine.sandbox", str(folder)],
                     env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
                     cwd=folder, stdout=subprocess.DEVNULL, stderr=errors,
-                    timeout=CPU_SECONDS * 2, preexec_fn=_limit_resources,
+                    timeout=seconds, preexec_fn=_limit_resources,
                 )
             except subprocess.TimeoutExpired as e:
                 raise StrategyError("timed out") from e

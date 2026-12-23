@@ -49,6 +49,9 @@ def test_nothing_outside_it_can_be_touched(tmp_path, escape):
     "import os; os.kill(os.getppid(), 0)",
     "import os; os.chmod('x', 0o777)",
     "import os; os.execv('/bin/true', ['true'])",
+    "import resource, os; resource.prlimit(os.getppid(), resource.RLIMIT_CPU)",
+    "import os; os.setpriority(os.PRIO_PROCESS, 0, 5)",
+    "import os; os.sched_setaffinity(os.getppid(), {0})",
     "import ctypes, os; r = ctypes.CDLL(None).ptrace(16, os.getppid(), 0, 0); r == 0 or os.listdir('/root')",
 ])
 def test_linux_also_refuses_signals_sockets_and_programs(tmp_path, escape):
