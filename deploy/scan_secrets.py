@@ -16,7 +16,7 @@ PATTERNS = {
     "64-digit hex key": r"\b0x[0-9a-fA-F]{64}\b",
     "wallet address": r"\b0x[0-9a-fA-F]{40}\b",
     "assigned secret": r"(?i)(api_?key|secret|password|token)\s*[=:]\s*['\"][A-Za-z0-9_\-/+]{16,}['\"]",
-    "email address": r"[A-Za-z0-9._%+-]+@(?!users\.noreply\.github\.com)[A-Za-z0-9-]+\.(com|net|org|edu|es)\b",
+    "email address": r"[\w.%+-]+@(?!users\.noreply\.github\.com)[A-Za-z0-9-]+\.(com|net|org|edu|es)\b",
 }
 HERE = "deploy/scan_secrets.py"
 
