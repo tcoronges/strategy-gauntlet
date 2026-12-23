@@ -1,0 +1,9 @@
+[Unit]
+Description=Strategy Gauntlet: idea search and weekly report
+
+[Timer]
+OnCalendar=Sun *-*-* 05:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

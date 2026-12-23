@@ -1,0 +1,9 @@
+[Unit]
+Description=Strategy Gauntlet: update data, compare, back up
+
+[Timer]
+OnCalendar=*-*-* 01:10:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

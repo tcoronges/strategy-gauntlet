@@ -1,0 +1,12 @@
+[Unit]
+Description=Strategy Gauntlet: update data, compare, back up
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/strategy-gauntlet
+ExecStart=%h/strategy-gauntlet/.venv/bin/python -m gauntlet.daily
+MemoryMax=600M
+MemorySwapMax=200M
+OOMScoreAdjust=700
+Nice=10
+TimeoutStartSec=3h

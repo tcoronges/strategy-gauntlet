@@ -1,0 +1,17 @@
+[Unit]
+Description=Strategy Gauntlet: record live prices, books and funding
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/strategy-gauntlet
+ExecStart=%h/strategy-gauntlet/.venv/bin/python -m gauntlet.data.recorder
+Restart=always
+RestartSec=10
+MemoryMax=250M
+MemorySwapMax=200M
+OOMScoreAdjust=500
+Nice=5
+
+[Install]
+WantedBy=default.target
