@@ -3,6 +3,7 @@
     python -m gauntlet.report.weekly
 """
 
+import re
 import time
 from pathlib import Path
 
@@ -18,6 +19,16 @@ def percent(x: float | None) -> str:
     return "n/a" if x is None else f"{x:+.1%}"
 
 
+def plain_reason(reason: str) -> str:
+    """The verdict in the log lists every failed check with its numbers. Here the first few names will do."""
+    where, _, details = reason.partition(": ")
+    failed = re.findall(r"(?:^|; )([^;]+?): \S+ \(limit ", details)
+    if not failed:
+        return one_line(reason)
+    rest = f", and {len(failed) - 3} more" if len(failed) > 3 else ""
+    return f"it failed {len(failed)} checks on {where} ({', '.join(failed[:3])}{rest})"
+
+
 def tested_line(s: dict) -> str:
     d = s["development"]
     line = f"- **{one_line(s['title'], 100)}**: {s['label']}."
@@ -25,7 +36,7 @@ def tested_line(s: dict) -> str:
         line += f" On history it returned {percent(d['total_return'])} against the S&P 500's "
         line += f"{percent(d['sp500_return'])}, with a worst drop of {d['max_drawdown']:.0%}."
     if s["reason"] and s["label"] == "rejected":
-        line += f" Why: {one_line(s['reason'])}."
+        line += f" Why: {plain_reason(s['reason'])}."
     return line
 
 

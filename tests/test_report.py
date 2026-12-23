@@ -47,6 +47,15 @@ def test_the_weekly_search_is_only_overdue_after_its_first_turn(monkeypatch):
     assert not health.weekly_search(8 * 86400).ok
 
 
+def test_the_report_gives_reasons_in_plain_words():
+    reason = "development history: return above the S&P 500: 0.05 (limit 0.2); "
+    reason += "b: -6.6e-05 (limit 1); c: 0 (limit 2)"
+    assert weekly.plain_reason(reason) == (
+        "it failed 3 checks on development history (return above the S&P 500, b, c)")
+    assert weekly.plain_reason(f"{reason}; d (X): 1 (limit 2)").endswith("c, and 1 more)")
+    assert weekly.plain_reason("critic: the edge is one coin: PEPE") == "critic: the edge is one coin: PEPE"
+
+
 def test_a_damaged_trial_log_turns_health_red():
     ledger.append("note", x=1)
     config.LEDGER.write_text(config.LEDGER.read_text().replace('"x": 1', '"x": 2'))
