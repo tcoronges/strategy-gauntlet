@@ -135,3 +135,16 @@ A second round attacked the fixes and found more, also fixed before the first st
 - An idea tested under older rules could wait for its locked look for ever.
 - A failed publication or a stuck idea kept the weekly job red or blocked after the cause was gone.
 - One coin that could not be downloaded stopped the update of all the others.
+
+A third round, on the fixes of the second:
+
+- A funding record that arrived late made a healthy position look untradable, so it was sold.
+- A killed account could buy back a coin that had been delisted while it held it.
+- Weights on coins that cannot be traded could disguise the best coin as a hedge.
+- Changing only the size of every position counted as proof of robustness.
+- Text could still be turned into hidden numbers, for example `len("abcdefg")`.
+- A failing extra market kept order books from being recorded, and a search in which nothing could be tested
+  looked like a success.
+
+One gap is known and left open: code can still build a number out of other numbers through variables, where the
+test that moves every setting does not see it. The critic is told to look for that.
