@@ -1,11 +1,11 @@
 {
- "t": 1798003116.878649,
+ "t": 1798003133.937165,
  "ok": true,
  "health": [
   {
    "name": "Live prices",
    "ok": true,
-   "detail": "last ran 30 s ago. 177 coins, 177 changed"
+   "detail": "last ran 47 s ago. 177 coins, 177 changed"
   },
   {
    "name": "Order books",
@@ -15,7 +15,7 @@
   {
    "name": "Paper trader",
    "ok": true,
-   "detail": "last ran 31 s ago. 1 active accounts"
+   "detail": "last ran 48 s ago. 1 active accounts"
   },
   {
    "name": "Paper accounts",
