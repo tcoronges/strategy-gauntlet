@@ -1,0 +1,12 @@
+/var/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.db
+*.db-*
+*.log
+.env*
+*.pem
+*.key
+.DS_Store

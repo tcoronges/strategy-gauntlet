@@ -1,0 +1,66 @@
+# Every operational setting lives here. Pass/fail thresholds live in thresholds.toml,
+# which is frozen: its hash is written to the trial log and checked before each test.
+
+[data]
+api_url = "https://api.hyperliquid.xyz/info"
+# Hyperliquid allows 1200 "weight" per minute per IP. Every process on one machine
+# shares this budget through a lock file, so the paper trader is never starved.
+weight_per_minute = 1100
+history_start = "2024-09-11"      # first day with 4h candles for every coin
+benchmark_symbol = "^SP500TR"     # S&P 500 including dividends
+
+[locked]
+# No strategy may be tuned on this period. It is moved out of the market database into
+# a separate vault file, and each idea gets exactly one logged look at it.
+start = "2026-01-01"
+end = "2026-08-23"                # exclusive; later days were already seen in earlier work
+development_end = "2026-12-22"    # exclusive; days after this belong to forward testing
+
+[recorder]
+context_seconds = 60              # oracle, mark, mid, premium, funding, open interest, every coin
+book_seconds = 600                # 20-level order book, every live coin
+extra_dexes = ["xyz"]             # builder-deployed markets, context only
+
+[costs]
+taker_fee_bps = 4.5               # base tier, per side
+min_order_usd = 10.0
+# Half spread and impact come from recorded order books (see docs/COSTS.md).
+
+[engine]
+bar_hours = 4
+bankroll_usd = 300.0
+max_gross = 2.0                   # total position size / bankroll
+max_coin_weight = 0.5
+lookback_bars = 540               # history a strategy may use (90 days)
+
+[paper]
+bankroll_usd = 300.0
+order_delay_seconds = 2.0         # wait between decision and fill, then fetch a fresh book
+max_quote_age_seconds = 3.0       # refuse fills on anything older
+max_spread_bps = 100.0
+max_depth_fraction = 0.25         # never take more than this share of visible depth
+min_day_volume_usd = 50000.0      # below this a market counts as dead
+signal_grace_seconds = 900        # a decision made later than this after bar close is skipped
+
+[research]
+enabled = true                    # the off switch for all AI use
+ideas_per_run = 4
+max_runs_per_week = 1
+max_claude_calls_per_run = 12
+max_output_tokens_per_call = 32000
+claude_timeout_seconds = 900
+model = "opus"
+pause_after_failures = 30         # ideas in a row without a survivor
+
+[dashboard]
+host = "127.0.0.1"           # private Tailscale address, not reachable from the internet
+port = 8787
+
+[health]
+max_context_age_seconds = 300
+max_book_age_seconds = 1800
+max_paper_heartbeat_age_seconds = 600
+max_candle_age_hours = 30
+max_benchmark_age_days = 5
+max_backup_age_hours = 30
+min_free_disk_gb = 5

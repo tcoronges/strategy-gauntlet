@@ -1,0 +1,32 @@
+[project]
+name = "strategy-gauntlet"
+version = "1.0.0"
+description = "An automated machine that tries hard to kill trading ideas, and paper trades whatever survives."
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.0,<3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-xdist>=3", "ruff>=0.6"]
+archive = ["pyarrow>=17"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["gauntlet*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["SIM905"]  # word lists written as one split string are easier to read
+
+[tool.ruff.lint.per-file-ignores]
+"strategies/*" = ["F821"]  # np and math are supplied by the sandbox
