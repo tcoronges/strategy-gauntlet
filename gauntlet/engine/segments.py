@@ -94,6 +94,8 @@ def development() -> list[Segment]:
     out = []
     for name, a, b in spans:
         panel = panels.build([MARKET_DB], a, b)
+        if panel.alive.any(axis=1).mean() < 0.95:
+            raise ValueError(f"the market history {name} is not complete")
         out.append(Segment(name, panel, 6, [MARKET_DB]))
     return out
 

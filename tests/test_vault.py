@@ -12,7 +12,7 @@ DAY = 24 * HOUR_MS
 @pytest.fixture
 def sealed():
     """Two coins and a rising index over the whole period, with the locked slice sealed."""
-    start, end = day_ms("2025-12-01"), day_ms(settings()["locked"]["development_end"])
+    start, end = day_ms(settings()["data"]["history_start"]), day_ms(settings()["locked"]["development_end"])
     db = store.connect()
     for coin in ("BTC", "AAA"):
         bars = range(start, end, bar_ms())

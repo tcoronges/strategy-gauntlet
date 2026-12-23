@@ -32,7 +32,8 @@ def update_candles(db: sqlite3.Connection, api: Hyperliquid, coin: str, bar: str
         return
     rows = [r for r in api.candles(coin, bar, since, now) if r["t"] <= last_complete]
     store.save_candles(db, coin, bar, rows)
-    store.set_progress(db, bar, coin, last_complete + step)
+    # Continue after the last bar received, not the last one expected: the venue can lag.
+    store.set_progress(db, bar, coin, rows[-1]["t"] + step if rows else since)
     db.commit()
 
 
@@ -41,8 +42,8 @@ def update_funding(db: sqlite3.Connection, api: Hyperliquid, coin: str, now: int
     while (since := skip_locked(since)) < now - HOUR_MS:
         rows = api.funding(coin, since, now)
         store.save_funding(db, coin, rows)
-        since = rows[-1]["time"] + 1 if rows else now
-        store.set_progress(db, "funding", coin, since if len(rows) >= 500 else now // HOUR_MS * HOUR_MS)
+        since = rows[-1]["time"] + 1 if rows else since
+        store.set_progress(db, "funding", coin, since)
         db.commit()
         if len(rows) < 500:
             return

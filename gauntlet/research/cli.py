@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from gauntlet.config import iso
-from gauntlet.data import vault
+from gauntlet.data import coverage, store, vault
 from gauntlet.research import judge, ledger, strategies
 
 
@@ -37,6 +37,8 @@ def print_log() -> None:
 def main(arguments: list[str]) -> None:
     match arguments:
         case ["seal"]:
+            if missing := coverage.whole_history(store.connect()):
+                raise SystemExit("not sealing, history is incomplete:\n" + "\n".join(missing))
             print(ledger.append("vault_sealed", fingerprint=vault.seal())["fingerprint"])
         case ["develop", name]:
             judge.test_development(strategies.load(name))
