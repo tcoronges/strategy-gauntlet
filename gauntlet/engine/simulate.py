@@ -14,7 +14,7 @@ from gauntlet.data.panel import Panel
 from gauntlet.engine.costs import CostModel
 
 MAX_BAR_PARTICIPATION = 0.05   # largest share of a bar's volume one order may take
-MAINTENANCE_MARGIN = 0.10      # stricter than the venue for most coins
+MAINTENANCE_MARGIN = 1 / 6     # the venue's rule for its riskiest (3x) coins, applied to every coin
 LIQUIDATION_PENALTY = 0.02
 DELIST_PENALTY = 0.01
 STRESS_WINDOW = 180            # bars used as the "normal" range of a coin
@@ -125,7 +125,8 @@ def simulate(
         # 1. Coins whose data stops while we hold them: settle at the last mark, with a penalty.
         held = np.flatnonzero(units)
         gone = held[~np.isfinite(panel.close[i, held])]
-        if len(gone) and not np.isfinite(panel.close[i : i + 6, gone]).any():
+        gone = gone[~np.isfinite(panel.close[i : i + 6, gone]).any(axis=0)]
+        if len(gone):
             book(-np.abs(units * np.nan_to_num(mark)) * DELIST_PENALTY, gone, "cost")
             for coin in gone:
                 units[coin] = 0.0
@@ -190,6 +191,7 @@ def simulate(
                 for coin in held:
                     units[coin] = 0.0
                     close_out(coin, i)
+                pending[:] = False
                 equity = max(equity, 0.0)
                 out.liquidations += 1
                 live = held = np.array([], dtype=int)
