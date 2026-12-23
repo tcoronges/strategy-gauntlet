@@ -15,7 +15,9 @@
 | 9. Paper trading | Frozen rules on live order books, with kill rules that stop it | `paper/` |
 | 10. Final label | "Ready for a small real-money test" needs months of paper results that pass too | `paper/forward.py` |
 
-Failing any step ends it. A changed rule is a new strategy with a new name and an empty record.
+Failing any step ends it. A changed rule is a new strategy with a new name and an empty record. The same
+rules under another name are recognised and refused, and a near copy (daily returns more than 95% correlated)
+of an idea that already met the critic or the locked slice is rejected.
 
 ## Three kinds of history
 
@@ -42,7 +44,37 @@ Trying many ideas guarantees that one looks good by luck. So:
   what the best of that many skill-less ideas would show.
 - The k-th look at the locked slice must reach p ≤ 0.10 / (k(k+1)). Over any number of looks, the chance of
   one false pass stays under 10%.
-- p-values come from a bootstrap that resamples whole weeks, on returns with BTC and S&P exposure removed.
+- p-values come from a bootstrap that resamples whole weeks, on returns with the exposure to BTC, the S&P 500
+  and an equal-weight altcoin index removed. A book that is short small coins and long BTC is a market bet,
+  not skill.
+- Every significance test adds one more day as bad as the worst day seen. Without it, a strategy with no edge
+  that wins 1% often and loses 6% rarely passes a 1.7% test about 4% to 8% of the time; with it, 2% to 3%.
+- The forward test is judged once, on a day fixed when the account opens. Judging every day until it passes
+  would give a strategy with no edge about a 20% chance instead of 5%.
+
+## What the tests can and cannot see
+
+Measured on simulated strategies (20% yearly volatility, fat tails). A true Sharpe ratio of 1 is good, 2 is rare.
+
+| True Sharpe | Passes the first locked look | Passes a year of paper trading |
+|---|---|---|
+| 0 | 4% | 3% |
+| 1 | 14% | 20% |
+| 2 | 37% | 54% |
+| 3 | 65% | 86% |
+
+So "nothing passed" means that nothing far better than the market was found. A modest real edge would usually be
+rejected too. That is the price of rarely being fooled with eight months of locked history.
+
+No test on returns can see a disaster that has not happened yet. A strategy that quietly risks a crash once
+every few years can pass everything here. That is one reason for the kill rules, and for starting small.
+
+## Kill rules
+
+A paper account is stopped for good at a 25% fall from its peak, a 10% loss in a day, or trades far worse
+than the backtest (all of them together, or the latest 40). A strategy that behaves exactly like its backtest
+has about a 7% chance of being stopped by mistake within 100 trades, and 16% within 400. One whose edge is
+gone is stopped within 100 trades about half of the time, and within 400 trades about 90% of the time.
 
 ## What the AI can and cannot do
 
@@ -66,3 +98,15 @@ found, all fixed and covered by tests:
 - A download running during sealing could put locked rows back, and count their funding twice.
 - The liquidation rule was softer than the venue's for the riskiest coins.
 - Code could pick columns by number, which is picking known winners by name.
+- The forward test was checked daily and could pass on any lucky day.
+- "Without the best coin" removed the coin but kept its hedge, and could mistake the hedge for the best coin.
+- Settings that did nothing counted as proof of robustness, and constants outside the settings were never moved.
+- A comment or a new name bought a rejected idea a second try, and two judges at once could share one look.
+- The end of the log could be cut off unnoticed, and a damaged log stopped the kill rules from working.
+- From the 20th locked look on, the p-value could not get small enough for anything to pass.
+- One coin without an order book, or one crashing strategy, kept a killed account from closing its positions.
+- Days on which the machine was off counted as days of paper trading.
+- A lost paper database, a frozen price feed or decisions that were always late left the dashboard green.
+- Lost records would have replaced their own backup, and a crash could leave the backup stuck.
+- A bar or funding rate that the venue published late was skipped for ever.
+- A malformed idea ended the whole weekly search, and an idea cut off between two steps was forgotten.
