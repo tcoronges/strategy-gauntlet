@@ -1,5 +1,7 @@
 """Small hand-made markets for tests."""
 
+import json
+
 import numpy as np
 
 from gauntlet.config import bar_ms, day_ms
@@ -29,3 +31,10 @@ def make_panel(close, open_=None, high=None, low=None, funding=None, premium=Non
         START + np.arange(bars) * bar_ms(), open_, high, low, close, volumes,
         column(premium, zero), column(premium, zero), column(funding, zero), np.isfinite(close), tuple(names),
     )
+
+
+def open_account(db, name="s", started=1_800_000_000_000, expected=()):
+    row = (name, "trial", "code", "strategy", started, 300.0, 300.0, 300.0, started // 86_400_000, 300.0,
+           "active", "", None, json.dumps({"trade_returns": list(expected)}))
+    with db:
+        db.execute(f"INSERT INTO accounts VALUES({','.join('?' * 14)})", row)

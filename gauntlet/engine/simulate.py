@@ -43,6 +43,8 @@ class Result:
     funding: float = 0.0
     liquidations: int = 0
     start_equity: float = 0.0
+    closed_at_end: int = 0     # positions that were still open when the data ended
+    closing_costs: float = 0.0
 
 
 def stress(panel: Panel) -> np.ndarray:
@@ -210,7 +212,9 @@ def simulate(
     held = np.flatnonzero(units)
     if len(held):
         size = np.abs(units * np.nan_to_num(mark))
+        out.closed_at_end, before_closing = len(held), out.costs
         book(-size * costs.rate(size, day_volume[-1], stress_ratio[-1]), held, "cost")
+        out.closing_costs = out.costs - before_closing
         for coin in held:
             close_out(coin, n_bars - 1)
         out.equity[-1] = equity

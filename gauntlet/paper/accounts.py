@@ -15,7 +15,7 @@ from gauntlet.engine.evaluate import evaluate, make_weights
 from gauntlet.engine.stats import days_needed
 from gauntlet.paper import db as records
 from gauntlet.paper.trader import ACTIVE, CANARY
-from gauntlet.research import judge, ledger, strategies, thresholds
+from gauntlet.research import judge, strategies, thresholds
 
 CANARY_NAME = "pipeline_canary"
 
@@ -42,16 +42,17 @@ def open_account(strategy: strategies.Strategy, kind: str, expected: dict) -> No
     db = records.connect()
     if db.execute("SELECT 1 FROM accounts WHERE strategy=?", (strategy.name,)).fetchone():
         raise SystemExit(f"{strategy.name} already has a record; a new attempt needs a new name")
-    with db:
+    summary = {k: v for k, v in expected.items() if k != "trade_returns"}
+    with records.writing(db):
         db.execute(
             "INSERT INTO accounts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (strategy.name, trial, strategy.fingerprint, kind, now, bankroll, bankroll, bankroll,
              now // DAY_MS, bankroll, ACTIVE, "", None, json.dumps(expected)),
         )
-    summary = {k: v for k, v in expected.items() if k != "trade_returns"}
-    ledger.append("paper_start", **identity, account=kind, bankroll=bankroll, expected=summary)
-    if kind != CANARY:
-        ledger.append("verdict", **identity, label=judge.PAPER, reason="paper trading started")
+        records.queue_log(db, "paper_start", **identity, account=kind, bankroll=bankroll, expected=summary)
+        if kind != CANARY:
+            records.queue_log(db, "verdict", **identity, label=judge.PAPER, reason="paper trading started")
+    records.flush_log(db)
 
 
 def start(name: str) -> None:

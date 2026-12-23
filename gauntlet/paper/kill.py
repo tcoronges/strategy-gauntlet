@@ -8,6 +8,7 @@ from gauntlet.research import thresholds
 
 TRADES_IN_A_ROW = 5        # trades close together share their luck, so they are drawn together
 DRAWS = 20_000
+NUMBERS_AT_ONCE = 2_000_000  # keeps memory small however many trades there are
 
 
 @lru_cache(maxsize=64)
@@ -16,10 +17,12 @@ def shortfall_limit(expected_returns: tuple[float, ...], trades: int, share: flo
     rng = np.random.default_rng(seed)
     expected = np.array(expected_returns)
     blocks = -(-trades // TRADES_IN_A_ROW)
-    starts = rng.integers(0, len(expected), size=(DRAWS, blocks))
-    index = (starts[:, :, None] + np.arange(TRADES_IN_A_ROW)) % len(expected)
-    totals = expected[index.reshape(DRAWS, -1)[:, :trades]].sum(axis=1)
-    return float(np.quantile(totals, share))
+    batch, totals = max(1, NUMBERS_AT_ONCE // (blocks * TRADES_IN_A_ROW)), []
+    for done in range(0, DRAWS, batch):
+        starts = rng.integers(0, len(expected), size=(min(batch, DRAWS - done), blocks))
+        index = (starts[:, :, None] + np.arange(TRADES_IN_A_ROW)) % len(expected)
+        totals.append(expected[index.reshape(len(starts), -1)[:, :trades]].sum(axis=1))
+    return float(np.quantile(np.concatenate(totals), share))
 
 
 def shortfall(trade_returns: list[float], expected_returns: list[float]) -> str | None:

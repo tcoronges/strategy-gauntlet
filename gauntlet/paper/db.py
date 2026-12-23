@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 from gauntlet import config
@@ -48,9 +49,29 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     return db
 
 
+@contextmanager
+def writing(db: sqlite3.Connection):
+    """One change, all or nothing. Holds the write lock from the start, so what is read inside is current."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        db.rollback()
+        raise
+    db.commit()
+
+
 def accounts(db: sqlite3.Connection, status: str | None = None) -> list[sqlite3.Row]:
     rows = db.execute("SELECT * FROM accounts ORDER BY started").fetchall()
     return [r for r in rows if status is None or r["status"] == status]
+
+
+def account(db: sqlite3.Connection, strategy: str) -> sqlite3.Row:
+    return db.execute("SELECT * FROM accounts WHERE strategy=?", (strategy,)).fetchone()
+
+
+def position(db: sqlite3.Connection, strategy: str, coin: str) -> sqlite3.Row | None:
+    return db.execute("SELECT * FROM positions WHERE strategy=? AND coin=?", (strategy, coin)).fetchone()
 
 
 def positions(db: sqlite3.Connection, strategy: str) -> list[sqlite3.Row]:
@@ -61,6 +82,13 @@ def equity_of(db: sqlite3.Connection, account: sqlite3.Row) -> float:
     return account["cash"] + sum(p["units"] * p["mark"] for p in positions(db, account["strategy"]))
 
 
+def equity_before(db: sqlite3.Connection, strategy: str, t: int) -> float | None:
+    """The last recorded equity before a moment."""
+    row = db.execute("SELECT equity FROM equity WHERE strategy=? AND t<? ORDER BY t DESC LIMIT 1",
+                     (strategy, t)).fetchone()
+    return row["equity"] if row else None
+
+
 def queue_log(db: sqlite3.Connection, kind: str, **body) -> None:
     """Remember an entry for the trial log. A damaged log must never stop a kill from happening."""
     db.execute("INSERT INTO log_queue(kind, body) VALUES(?,?)", (kind, json.dumps(body)))
@@ -68,10 +96,12 @@ def queue_log(db: sqlite3.Connection, kind: str, **body) -> None:
 
 def flush_log(db: sqlite3.Connection) -> None:
     """Write queued entries to the trial log. Those that fail stay queued and are tried again."""
-    for row in db.execute("SELECT * FROM log_queue ORDER BY id").fetchall():
-        ledger.append(row["kind"], **json.loads(row["body"]))
-        with db:
-            db.execute("DELETE FROM log_queue WHERE id=?", (row["id"],))
+    while db.execute("SELECT 1 FROM log_queue").fetchone():
+        with writing(db):  # the trader and the daily job may both be here
+            row = db.execute("SELECT * FROM log_queue ORDER BY id LIMIT 1").fetchone()
+            if row:
+                ledger.append(row["kind"], **json.loads(row["body"]))
+                db.execute("DELETE FROM log_queue WHERE id=?", (row["id"],))
 
 
 def expected(account: sqlite3.Row) -> dict:

@@ -14,7 +14,7 @@ from gauntlet.research import judge, ledger
 START = day_ms("2027-01-04")
 
 
-def account_with(daily, trades=60, trade_return=0.01):
+def account_with(daily, trades=60, trade_return=0.01, days_off=()):
     """An account that made `daily` returns, next to a flat BTC and an S&P 500 rising 0.03% a day."""
     market = store.connect()
     days = len(daily)
@@ -29,8 +29,9 @@ def account_with(daily, trades=60, trade_return=0.01):
     db.execute("INSERT INTO accounts VALUES('s','t','c','strategy',?,300,300,300,0,300,'active','',NULL,?)",
                (START, expected))
     equity = 300 * np.cumprod(np.concatenate([[1], 1 + np.asarray(daily)]))
-    db.executemany("INSERT INTO equity VALUES('s',?,?,0,0)",
-                   [(START + d * DAY_MS, v) for d, v in enumerate(equity)])
+    marks = [(START + d * DAY_MS + k * 600_000, v) for d, v in enumerate(equity) if d not in days_off
+             for k in range(144 if d < days else 1)]
+    db.executemany("INSERT INTO equity VALUES('s',?,?,0,0)", marks)
     db.executemany("INSERT INTO trades(strategy,coin,side,opened,closed,notional,pnl,costs,funding) "
                    "VALUES('s','X',1,0,1,60,?,0,0)", [(60 * trade_return,)] * trades)
     db.commit()
@@ -53,6 +54,13 @@ def test_a_real_edge_earns_the_label_on_its_judging_day():
 
 def test_nothing_is_judged_before_its_day_however_good_it_looks():
     db, account = account_with(good(120))
+    assert forward.decide(db, account) is None
+
+
+def test_days_without_marks_do_not_count():
+    db, account = account_with(good(121), days_off=range(20, 60))
+    f = forward.measure(db, account)
+    assert f.days == 81 and f.days_off == 40
     assert forward.decide(db, account) is None
 
 

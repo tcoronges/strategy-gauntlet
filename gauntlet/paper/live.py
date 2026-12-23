@@ -8,7 +8,7 @@ from gauntlet.config import HOUR_MS, bar_ms, settings
 from gauntlet.data import panel as panels
 from gauntlet.data import store
 from gauntlet.data.backfill import update_candles, update_funding
-from gauntlet.data.client import Hyperliquid
+from gauntlet.data.client import ApiError, Hyperliquid
 
 MIN_COVERAGE = 0.8  # share of live coins that must have a complete last bar
 
@@ -50,14 +50,18 @@ def refresh_history(api: Hyperliquid, coins: list[str], deadline: float) -> list
     """Fetch newly settled bars and funding, one coin at a time. Returns the coins still to do.
 
     The rate limit makes a full refresh take minutes, so the caller works through it in slices and
-    keeps marking positions and enforcing kill rules in between.
+    keeps marking positions and enforcing kill rules in between. `deadline` is on the monotonic clock. A
+    coin that cannot be fetched is skipped; `recent_panel` refuses to go on if too many are missing.
     """
     db = store.connect()
     left = list(coins)
-    while left and time.time() < deadline:
-        update_funding(db, api, left[0], int(time.time() * 1000))
-        update_candles(db, api, left[0], "4h", int(time.time() * 1000))
-        left.pop(0)
+    while left and time.monotonic() < deadline:
+        coin = left.pop(0)
+        try:
+            update_funding(db, api, coin, int(time.time() * 1000))
+            update_candles(db, api, coin, "4h", int(time.time() * 1000))
+        except ApiError as e:
+            print(f"no history for {coin}: {e}", flush=True)
     db.close()
     return left
 

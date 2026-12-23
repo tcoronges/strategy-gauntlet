@@ -67,6 +67,9 @@ def fill(
     size = round_size(math.copysign(min(abs(wanted), depth * cfg["max_depth_fraction"]), units), decimals)
     if size == 0:
         return Refusal("order is smaller than one lot or than the depth allows", age)
+    whole_position = closing and size == wanted
+    if abs(size) * mid < settings()["costs"]["min_order_usd"] and not whole_position:
+        return Refusal("order is below the venue's minimum", age)
     left, paid = abs(size), 0.0
     for level in levels:
         take = min(left, float(level["sz"]))

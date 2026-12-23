@@ -14,9 +14,11 @@ from gauntlet.data import panel as panels
 from gauntlet.engine import stats
 from gauntlet.paper import broker
 from gauntlet.paper import db as records
-from gauntlet.paper.trader import ACTIVE, CANARY, FINISHED
-from gauntlet.research import judge, ledger, thresholds
+from gauntlet.paper.trader import ACTIVE, CANARY, EQUITY_SECONDS, FINISHED
+from gauntlet.research import judge, thresholds
 from gauntlet.research.gates import Check, above, at_least, at_most, passed
+
+MARKS_PER_DAY = 86_400 / EQUITY_SECONDS
 
 
 class MissingData(RuntimeError):
@@ -25,7 +27,8 @@ class MissingData(RuntimeError):
 
 @dataclass
 class Forward:
-    days: int
+    days: int                  # days on which the machine was really watching
+    days_off: int
     total_return: float
     sp500_return: float
     max_drawdown: float
@@ -52,6 +55,13 @@ def day_end_equity(db: sqlite3.Connection, account: sqlite3.Row) -> tuple[np.nda
     index = np.searchsorted([r["t"] for r in rows], ends, side="right") - 1
     keep = index >= 0
     return ends[keep], np.array([rows[i]["equity"] for i in index[keep]])
+
+
+def watched_days(db: sqlite3.Connection, account: sqlite3.Row, ends: np.ndarray) -> int:
+    """Days between those midnights with at least half of the expected marks. Days off prove nothing."""
+    marks = db.execute("SELECT t/?, COUNT(*) FROM equity WHERE strategy=? AND t>=? AND t<? GROUP BY 1",
+                       (DAY_MS, account["strategy"], int(ends[0]), int(ends[-1]))).fetchall()
+    return sum(count >= MARKS_PER_DAY / 2 for _, count in marks)
 
 
 def _daily(values: np.ndarray) -> np.ndarray:
@@ -96,8 +106,10 @@ def measure(db: sqlite3.Connection, account: sqlite3.Row) -> Forward | None:
     per_trade = [t["pnl"] / t["notional"] for t in trades if t["notional"] > 0]
     rule, expected = thresholds.load()["forward"], records.expected(account)
     best = sum(sorted((t["pnl"] for t in trades), reverse=True)[: rule["best_trades_removed"]])
+    watched = watched_days(db, account, ends)
     return Forward(
-        days=len(returns),
+        days=watched,
+        days_off=len(returns) - watched,
         total_return=float(equity[-1] / equity[0] - 1),
         sp500_return=float(np.prod(1 + sp500) - 1),
         max_drawdown=stats.max_drawdown(returns),
@@ -145,18 +157,27 @@ def decide(db: sqlite3.Connection, account: sqlite3.Row) -> str | None:
     label = judge.READY if passed(result) else judge.REJECTED
     missed = "; ".join(c.name for c in result if not c.passed)
     reason = f"paper trading for {f.days} days: " + (f"failed on {missed}" if missed else "passed")
-    ledger.append("verdict", **identity, label=label, reason=reason, checks=shown)
-    if label == judge.REJECTED:
-        with db:
+    with records.writing(db):
+        records.queue_log(db, "verdict", **identity, label=label, reason=reason, checks=shown)
+        if label == judge.REJECTED:
             broker.stop(db, account, FINISHED, reason, int(time.time() * 1000))
+    records.flush_log(db)
     return label
 
 
 def run() -> None:
-    db = records.connect()
+    db, failed = records.connect(), []
+    records.flush_log(db)
     for account in records.accounts(db, ACTIVE):
-        if account["kind"] != CANARY and (label := decide(db, account)):
-            print(f"{account['strategy']}: {label}")
+        if account["kind"] == CANARY:
+            continue
+        try:
+            if label := decide(db, account):
+                print(f"{account['strategy']}: {label}")
+        except Exception as e:  # the other accounts are still judged
+            failed.append(f"{account['strategy']}: {type(e).__name__}: {e}")
+    if failed:
+        raise RuntimeError("; ".join(failed))
 
 
 if __name__ == "__main__":

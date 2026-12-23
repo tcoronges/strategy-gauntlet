@@ -25,7 +25,7 @@ def replay(account: sqlite3.Row, now: int) -> dict | None:
     if strategy.fingerprint != account["code"]:
         return None
     step, lookback = bar_ms(), settings()["engine"]["lookback_bars"]
-    first_decision = account["started"] // step * step - step  # last bar closed when the account opened
+    first_decision = account["started"] // step * step  # the bar in which the account opened
     end = now // step * step
     panel = panels.build([MARKET_DB], first_decision - lookback * step, end)
     first = lookback + 1
@@ -33,17 +33,19 @@ def replay(account: sqlite3.Row, now: int) -> dict | None:
         return None
     weights = run_strategy(strategy.code, strategy.params, panel)
     result = simulate(panel, weights, cost_models.load(), first, account["bankroll"])
+    # Paper positions are still open, so the simulated closing at the end is taken out again.
     return {
         "bars": panel.shape[0] - first,
-        "return": round(float(result.equity[-1] / account["bankroll"] - 1), 6),
-        "round_trips": len(result.trades),
-        "costs_usd": round(result.costs, 4),
+        "return": round(float((result.equity[-1] + result.closing_costs) / account["bankroll"] - 1), 6),
+        "round_trips": len(result.trades) - result.closed_at_end,
+        "costs_usd": round(result.costs - result.closing_costs, 4),
         "funding_usd": round(result.funding, 4),
     }
 
 
-def actual(db: sqlite3.Connection, account: sqlite3.Row) -> dict:
-    name = account["strategy"]
+def actual(db: sqlite3.Connection, account: sqlite3.Row, now: int) -> dict:
+    name, end = account["strategy"], now // bar_ms() * bar_ms()
+    equity = records.equity_before(db, name, end + bar_ms() // 24) or account["bankroll"]  # as in the replay
     orders = db.execute("SELECT * FROM orders WHERE strategy=?", (name,)).fetchall()
     filled = [o for o in orders if o["filled_usd"]]
     traded = sum(o["filled_usd"] for o in filled)
@@ -52,7 +54,7 @@ def actual(db: sqlite3.Connection, account: sqlite3.Row) -> dict:
         "SELECT COALESCE(SUM(amount),0) FROM funding_paid WHERE strategy=?", (name,)
     ).fetchone()[0]
     return {
-        "return": round(records.equity_of(db, account) / account["bankroll"] - 1, 6),
+        "return": round(equity / account["bankroll"] - 1, 6),
         "round_trips": trades,
         "fills": len(filled),
         "refused": sum(o["status"] == "refused" for o in orders),
@@ -68,12 +70,19 @@ def actual(db: sqlite3.Connection, account: sqlite3.Row) -> dict:
 
 def run() -> None:
     db, now = records.connect(), int(time.time() * 1000)
+    failed = []
     for account in records.accounts(db, ACTIVE):
-        result = {"paper": actual(db, account), "backtest": replay(account, now)}
-        with db:
+        try:
+            result = {"paper": actual(db, account, now), "backtest": replay(account, now)}
+        except Exception as e:  # the other accounts still get their comparison
+            failed.append(f"{account['strategy']}: {type(e).__name__}: {e}")
+            continue
+        with records.writing(db):
             db.execute("INSERT OR REPLACE INTO comparisons VALUES(?,?,?)",
                        (account["strategy"], now, json.dumps(result)))
         print(account["strategy"], json.dumps(result))
+    if failed:
+        raise RuntimeError("; ".join(failed))
 
 
 def latest(db: sqlite3.Connection, strategy: str) -> dict | None:

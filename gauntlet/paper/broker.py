@@ -5,13 +5,15 @@ import sqlite3
 from gauntlet.config import settings
 from gauntlet.paper.book import Fill
 
+DUST = 1e-9                # share of an order; anything smaller is a rounding error
+
 
 def apply_fill(db: sqlite3.Connection, strategy: str, coin: str, fill: Fill, t: int) -> float:
     """Update cash and the position for one fill. Returns the fee."""
     fee = fill.usd * settings()["costs"]["taker_fee_bps"] / 1e4
     row = db.execute("SELECT * FROM positions WHERE strategy=? AND coin=?", (strategy, coin)).fetchone()
     units = row["units"] if row else 0.0
-    if units and (units > 0) != (fill.units > 0) and abs(fill.units) > abs(units) + 1e-12:
+    if units and (units > 0) != (fill.units > 0) and abs(fill.units) > abs(units) * (1 + DUST):
         # Crossing through zero: close the old position, then open a new one.
         close = Fill(-units, fill.price, fill.mid, fill.age_ms)
         rest = Fill(fill.units + units, fill.price, fill.mid, fill.age_ms)
@@ -31,7 +33,7 @@ def apply_fill(db: sqlite3.Connection, strategy: str, coin: str, fill: Fill, t: 
         return fee
     pnl = row["pnl"] + units * (fill.price - row["mark"]) - fee
     costs = row["costs"] + fee + slippage
-    if abs(after) < 1e-12:
+    if abs(after) <= DUST * abs(units):
         db.execute(
             "INSERT INTO trades(strategy,coin,side,opened,closed,notional,pnl,costs,funding) "
             "VALUES(?,?,?,?,?,?,?,?,?)",
@@ -47,14 +49,21 @@ def apply_fill(db: sqlite3.Connection, strategy: str, coin: str, fill: Fill, t: 
     return fee
 
 
+def close_everything(db: sqlite3.Connection, strategy: str, t: int) -> None:
+    """Make sure that every position of a stopped account has an order to close it."""
+    db.execute("DELETE FROM goals WHERE strategy=? AND weight!=0", (strategy,))
+    db.execute(
+        "INSERT OR IGNORE INTO goals SELECT strategy, coin, 0, 0, ?, 1 FROM positions WHERE strategy=?",
+        (t, strategy),
+    )
+    db.execute("UPDATE goals SET pending=1 WHERE strategy=?", (strategy,))
+
+
 def stop(db: sqlite3.Connection, account: sqlite3.Row, status: str, reason: str, t: int) -> None:
     """End an account for good. The trader then closes whatever it still holds."""
     name = account["strategy"]
     db.execute("UPDATE accounts SET status=?, reason=?, ended=? WHERE strategy=?", (status, reason, t, name))
-    db.execute("DELETE FROM goals WHERE strategy=?", (name,))
-    db.execute(
-        "INSERT INTO goals SELECT strategy, coin, 0, 0, ?, 1 FROM positions WHERE strategy=?", (t, name)
-    )
+    close_everything(db, name, t)
 
 
 def mark(db: sqlite3.Connection, strategy: str, prices: dict[str, float]) -> None:
