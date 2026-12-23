@@ -1,7 +1,7 @@
-# Written by gauntlet.engine.calibrate from 175 recorded order books.
+# Written by gauntlet.engine.calibrate from 1392 recorded order books.
 [slippage]
-spread_at_1m = 2.927
-spread_power = 0.397
-impact_scale = 10.813
-impact_power = 0.419
+spread_at_1m = 3.162
+spread_power = 0.388
+impact_scale = 9.745
+impact_power = 0.411
 floor_bps = 0.5
