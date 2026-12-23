@@ -10,6 +10,7 @@ Labels: rejected, passed history, paper trading, ready for a small real-money te
 """
 
 from gauntlet.config import settings
+from gauntlet.data import vault
 from gauntlet.engine import costs as cost_models
 from gauntlet.engine import segments
 from gauntlet.engine.evaluate import evaluate, make_weights
@@ -109,10 +110,18 @@ def look_at_locked(strategy: Strategy) -> bool:
     if not any(e["kind"] == "critic" for e in mine):
         raise Refused(f"{strategy.name} has not been through the critic")
 
+    sealed = ledger.of_kind("vault_sealed", entries)
+    if not sealed or sealed[-1]["fingerprint"] != vault.fingerprint():
+        raise Refused("the vault is not the one recorded in the log")
+
     look = ledger.locked_looks(entries) + 1
     ledger.append("locked_look_opened", **identity, **_stamp(), look=look)
     history, costs = [segments.locked()], cost_models.load()
-    weights = make_weights(strategy.code, strategy.params, history)
+    try:
+        weights = make_weights(strategy.code, strategy.params, history, check=True)
+    except Exception as e:  # the look is spent either way
+        _verdict(strategy, REJECTED, f"invalid on the locked slice: {type(e).__name__}: {e}")
+        return False
     base = evaluate(weights, history, costs)
     checks = gates.locked(
         base,

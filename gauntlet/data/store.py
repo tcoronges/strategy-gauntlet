@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from gauntlet import config
-from gauntlet.config import HOUR_MS
+from gauntlet.config import HOUR_MS, locked_range
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS candles(
@@ -27,6 +27,30 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     db.execute("PRAGMA synchronous=NORMAL")
     db.executescript(SCHEMA)
     return db
+
+
+def locked_condition(table: str, column: str = "t") -> str:
+    """SQL that selects the locked rows. A settlement on the hour belongs to the bar it closes."""
+    start, end = locked_range()
+    if table == "funding":
+        return f"{column} > {start} AND {column} <= {end}"
+    return f"{column} >= {start} AND {column} < {end}"
+
+
+def refuse_locked_rows(db: sqlite3.Connection) -> None:
+    """From now on, silently drop rows of the locked slice, whoever writes them."""
+    for table in ("candles", "funding"):
+        db.execute(
+            f"CREATE TRIGGER IF NOT EXISTS locked_{table} BEFORE INSERT ON {table} "
+            f"WHEN {locked_condition(table, 'NEW.t')} BEGIN SELECT RAISE(IGNORE); END"
+        )
+
+
+def locked_rows(db: sqlite3.Connection) -> int:
+    return sum(
+        db.execute(f"SELECT COUNT(*) FROM {table} WHERE {locked_condition(table)}").fetchone()[0]
+        for table in ("candles", "funding")
+    )
 
 
 def save_candles(db: sqlite3.Connection, coin: str, bar: str, rows: list[dict]) -> None:

@@ -11,6 +11,7 @@ import numpy as np
 
 from gauntlet.config import MARKET_DB, VAULT_DB, bar_ms, day_ms, locked_range, settings
 from gauntlet.data import panel as panels
+from gauntlet.data import store
 from gauntlet.data.panel import Panel
 from gauntlet.engine.simulate import stress
 
@@ -50,7 +51,20 @@ class Segment:
         return path[1:] / path[:-1] - 1
 
 
+class NotSealed(RuntimeError):
+    pass
+
+
+def require_sealed() -> None:
+    db = store.connect(MARKET_DB)
+    rows = store.locked_rows(db)
+    db.close()
+    if rows or not VAULT_DB.exists():
+        raise NotSealed("the locked slice must be in the vault, and only there, before anything is tested")
+
+
 def development() -> list[Segment]:
+    require_sealed()
     lock_start, lock_end = locked_range()
     start = day_ms(settings()["data"]["history_start"])
     end = day_ms(settings()["locked"]["development_end"])
@@ -64,7 +78,8 @@ def development() -> list[Segment]:
 
 def locked() -> Segment:
     """Only `gauntlet.research.judge` may call this. Includes warm-up bars from before the slice."""
+    require_sealed()
     start, end = locked_range()
     warmup = settings()["engine"]["lookback_bars"]
     panel = panels.build([MARKET_DB, VAULT_DB], start - warmup * bar_ms(), end)
-    return Segment("locked slice", panel, warmup, [MARKET_DB, VAULT_DB])
+    return Segment("locked slice", panel, warmup, [MARKET_DB])

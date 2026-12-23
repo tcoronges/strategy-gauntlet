@@ -13,7 +13,7 @@ import sys
 
 import numpy as np
 
-from gauntlet.config import bar_ms
+from gauntlet.config import MARKET_DB, bar_ms, day_ms, settings
 from gauntlet.data.panel import Panel
 from gauntlet.engine import causality, segments
 from gauntlet.engine import costs as cost_models
@@ -66,7 +66,7 @@ def synthetic_panel(edge: float, bars: int = 3000, coins: int = 40, seed: int = 
     wiggle = np.abs(rng.normal(0, 0.004, (bars, coins)))
     high, low = np.maximum(open_, close) * (1 + wiggle), np.minimum(open_, close) * (1 - wiggle)
     names = ("BTC", *(f"C{i}" for i in range(1, coins)))
-    start = segments.development()[0].panel.t[0]
+    start = day_ms(settings()["data"]["history_start"])
     return Panel(
         start + np.arange(bars) * bar_ms(), open_, high, low, close, np.full((bars, coins), 5e6),
         premium, premium, np.zeros((bars, coins)), np.ones((bars, coins), dtype=bool), names,
@@ -95,7 +95,7 @@ def check_peeking(history: list[segments.Segment]) -> dict:
 
 def check_planted(costs, edge: float, should_pass: bool) -> dict:
     panel = synthetic_panel(edge)
-    history = [segments.Segment("synthetic", panel, 6, segments.development()[0].benchmark_paths)]
+    history = [segments.Segment("synthetic", panel, 6, [MARKET_DB])]
     params = {"size": 0.1, "entry": 0.004}
     result = evaluate(make_weights(FOLLOW_PREMIUM, params, history, check=True), history, costs)
     ok = gates.passed(gates.development(result, attempts=20))

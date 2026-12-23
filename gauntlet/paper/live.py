@@ -9,7 +9,6 @@ from gauntlet.data import panel as panels
 from gauntlet.data import store
 from gauntlet.data.backfill import update_candles, update_funding
 from gauntlet.data.client import Hyperliquid
-from gauntlet.data.vault import is_sealed
 
 MIN_COVERAGE = 0.8  # share of live coins that must have a complete last bar
 
@@ -47,14 +46,20 @@ def snapshot(api: Hyperliquid) -> Snapshot:
     )
 
 
-def refresh_history(api: Hyperliquid, coins: list[str]) -> None:
-    """Fetch the bars and funding settled since the last refresh."""
+def refresh_history(api: Hyperliquid, coins: list[str], deadline: float) -> list[str]:
+    """Fetch newly settled bars and funding, one coin at a time. Returns the coins still to do.
+
+    The rate limit makes a full refresh take minutes, so the caller works through it in slices and
+    keeps marking positions and enforcing kill rules in between.
+    """
     db = store.connect()
-    sealed = is_sealed()
-    for coin in coins:
-        update_funding(db, api, coin, int(time.time() * 1000), sealed)
-        update_candles(db, api, coin, "4h", int(time.time() * 1000), sealed)
+    left = list(coins)
+    while left and time.time() < deadline:
+        update_funding(db, api, left[0], int(time.time() * 1000))
+        update_candles(db, api, left[0], "4h", int(time.time() * 1000))
+        left.pop(0)
     db.close()
+    return left
 
 
 def recent_panel(last_bar: int, live_coins: list[str]) -> panels.Panel:

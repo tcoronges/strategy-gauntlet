@@ -17,36 +17,30 @@ BARS = {"4h": 4 * HOUR_MS, "1h": HOUR_MS, "1d": 24 * HOUR_MS}
 RESERVE = 250  # request weight per minute left free for the recorder and the paper trader
 
 
-def skip_locked(t: int, sealed: bool) -> int:
-    """Once the vault is sealed, the locked slice is never downloaded again."""
+def skip_locked(t: int) -> int:
+    """Once the vault is sealed, do not ask for the locked slice again (the database would drop it)."""
     start, end = locked_range()
-    return end if sealed and start <= t < end else t
+    return end if start <= t < end and is_sealed() else t
 
 
-def update_candles(
-    db: sqlite3.Connection, api: Hyperliquid, coin: str, bar: str, now: int, sealed: bool
-) -> None:
+def update_candles(db: sqlite3.Connection, api: Hyperliquid, coin: str, bar: str, now: int) -> None:
     step = BARS[bar]
     since = store.get_progress(db, bar, coin) or day_ms(settings()["data"]["history_start"])
-    since = skip_locked(since, sealed)
+    since = skip_locked(since)
     last_complete = now // step * step - step
     if since > last_complete:
         return
-    rows = api.candles(coin, bar, since, now)
-    start, end = locked_range()
-    rows = [r for r in rows if r["t"] <= last_complete and not (sealed and start <= r["t"] < end)]
+    rows = [r for r in api.candles(coin, bar, since, now) if r["t"] <= last_complete]
     store.save_candles(db, coin, bar, rows)
     store.set_progress(db, bar, coin, last_complete + step)
     db.commit()
 
 
-def update_funding(db: sqlite3.Connection, api: Hyperliquid, coin: str, now: int, sealed: bool) -> None:
+def update_funding(db: sqlite3.Connection, api: Hyperliquid, coin: str, now: int) -> None:
     since = store.get_progress(db, "funding", coin) or day_ms(settings()["data"]["history_start"])
-    while (since := skip_locked(since, sealed)) < now - HOUR_MS:
+    while (since := skip_locked(since)) < now - HOUR_MS:
         rows = api.funding(coin, since, now)
-        start, end = locked_range()
-        keep = [r for r in rows if not (sealed and start <= r["time"] < end)]
-        store.save_funding(db, coin, keep)
+        store.save_funding(db, coin, rows)
         since = rows[-1]["time"] + 1 if rows else now
         store.set_progress(db, "funding", coin, since if len(rows) >= 500 else now // HOUR_MS * HOUR_MS)
         db.commit()
@@ -72,7 +66,6 @@ def update_benchmark(db: sqlite3.Connection, now: int) -> None:
 def run(shard: tuple[int, int] = (0, 1)) -> None:
     db = store.connect()
     api = Hyperliquid(reserve=RESERVE)
-    sealed = is_sealed()
     universe, _ = api.contexts()
     gone = {coin for (coin,) in db.execute("SELECT coin FROM coins WHERE delisted=1")}
     store.save_coins(db, universe)
@@ -84,10 +77,10 @@ def run(shard: tuple[int, int] = (0, 1)) -> None:
     coins = [c for c in coins if c not in finished]
     for bar in BARS:
         for coin in coins:
-            update_candles(db, api, coin, bar, int(time.time() * 1000), sealed)
+            update_candles(db, api, coin, bar, int(time.time() * 1000))
         print(f"{bar} candles up to date for {len(coins)} coins", flush=True)
     for i, coin in enumerate(coins, 1):
-        update_funding(db, api, coin, int(time.time() * 1000), sealed)
+        update_funding(db, api, coin, int(time.time() * 1000))
         print(f"funding {i}/{len(coins)} {coin}", flush=True)
     print("backfill complete", flush=True)
 
