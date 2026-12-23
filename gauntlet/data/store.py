@@ -90,7 +90,9 @@ def set_progress(db: sqlite3.Connection, kind: str, coin: str, next_t: int) -> N
 def merge(db: sqlite3.Connection, other: Path) -> None:
     """Copy every row of another market database into this one."""
     db.execute("ATTACH ? AS other", (str(other),))
-    for table in ("candles", "funding", "coins", "benchmark", "progress"):
+    for table in ("candles", "funding", "coins", "benchmark"):
         db.execute(f"INSERT OR REPLACE INTO {table} SELECT * FROM other.{table}")
+    db.execute("INSERT INTO progress SELECT * FROM other.progress WHERE true "
+               "ON CONFLICT(kind, coin) DO UPDATE SET next_t=MAX(next_t, excluded.next_t)")
     db.commit()
     db.execute("DETACH other")
