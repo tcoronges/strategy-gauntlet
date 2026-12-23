@@ -17,7 +17,7 @@ class Evaluation:
     metrics: stats.Metrics
     returns: np.ndarray        # daily bankroll returns, segments joined
     day_ends: np.ndarray
-    alpha: np.ndarray          # the same with BTC and S&P exposure removed
+    alpha: np.ndarray          # the same with market exposure removed
     trades: list[Trade]
     costs: float               # dollars
     funding: float
@@ -73,30 +73,25 @@ def evaluate(
     costs: CostModel,
     bankroll: float | None = None,
     late: bool = False,
-    without_coin: str | None = None,
 ) -> Evaluation:
     """Simulate each segment in turn; the bankroll carries over from one to the next."""
     start = equity = bankroll or settings()["engine"]["bankroll_usd"]
     parts: list[tuple[Segment, Result, np.ndarray]] = []
     for w, segment in zip(weights, segments, strict=True):
-        if without_coin in segment.panel.coins:
-            w = w.copy()
-            w[:, segment.panel.coins.index(without_coin)] = 0.0
         # A bankroll below $1 is ruin; keep simulating only to get zero returns.
         result = simulate(segment.panel, w, costs, segment.first, max(equity, 1.0), late, segment.stress)
         daily = stats.daily_returns(result.equity[segment.day_index], max(equity, 1.0))
         equity = result.equity[-1]
         parts.append((segment, result, daily))
     returns = np.concatenate([p[2] for p in parts])
-    btc = np.concatenate([s.btc for s in segments])
-    sp500 = np.concatenate([s.sp500 for s in segments])
+    factors = np.concatenate([s.factors for s in segments])
     gross = float(np.concatenate([p[1].gross for p in parts]).mean())
     net = float(np.concatenate([p[1].net for p in parts]).mean())
     return Evaluation(
-        metrics=stats.measure(returns, btc, sp500, gross, net),
+        metrics=stats.measure(returns, factors, gross, net),
         returns=returns,
         day_ends=np.concatenate([s.day_ends for s in segments]),
-        alpha=stats.market_adjusted(returns, btc, sp500)[0],
+        alpha=stats.market_adjusted(returns, factors)[0],
         trades=[_dated(t, s) for s, r, _ in parts for t in r.trades],
         costs=sum(p[1].costs for p in parts),
         funding=sum(p[1].funding for p in parts),

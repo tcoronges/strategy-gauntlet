@@ -82,13 +82,19 @@ def weights(panel, p):
 
 
 def test_columns_are_shuffled_but_results_come_back_in_place():
-    code = body("return np.where(np.arange(panel.shape[1]) == panel.btc, 0.2, 0.0) + 0 * panel.close")
+    code = body("return np.where(np.arange(panel.shape[1]) == panel.btc, 0.5, 0.0) + 0 * panel.close")
     panel = noisy_panel(coins=12)
     w = run_strategy(code, {"a": 1}, panel)
-    assert (w[:, 0] == 0.2).all() and (w[:, 1:] == 0).all()
-    first = body("return np.where(np.arange(panel.shape[1]) == 0, 0.2, 0.0) + 0 * panel.close")
+    assert (w[:, 0] == 0.5).all() and (w[:, 1:] == 0).all()
+    first = body("return np.where(np.arange(panel.shape[1]) == 0, 0.5, 0.0) + 0 * panel.close")
     picked = {int(run_strategy(first + f"# {k}\n", {"a": 1}, panel)[0].argmax()) for k in range(4)}
     assert picked != {0}
+
+
+def test_numbers_that_are_choices_must_be_parameters():
+    check_code(body("return 0.5 * panel.close / (panel.volume + 1e-9)"))
+    with pytest.raises(UnsafeCode, match="0.07"):
+        check_code(body("return np.where(panel.premium > 0.07, 1, 0)"))
 
 
 def test_memory_does_not_carry_over_between_slices():

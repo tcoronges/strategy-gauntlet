@@ -41,8 +41,10 @@ CRITIC = {
 }
 
 INTERFACE = f"""
-The file defines PARAMS (a dict of plain numbers) and weights(panel, p). weights returns a float array
-[bars, coins] of target positions as a fraction of the bankroll: 0.2 is 20% long, -0.2 is 20% short.
+The file defines PARAMS (a dict of plain numbers) and weights(panel, p). Every number that is a choice must
+be in PARAMS; the only numbers allowed elsewhere are 0, 0.5, 1, 2, 4, 6, 24, 100 and guards of 1e-6 or less.
+weights returns a float array [bars, coins] of target positions as a fraction of the bankroll: 0.2 is 20%
+long, -0.2 is 20% short.
 Bars are 4 hours. Row i is decided at the close of bar i and traded during bar i+1. An order is sent only
 when a target changes from the row before, so constant targets are cheap and small daily tweaks are not.
 
@@ -82,8 +84,8 @@ Prefer few parameters, round values chosen from reasoning, and rules that trade 
 in two years. Never choose a rule because you remember what a particular coin or month did.
 
 To pass, an idea must make more than the S&P 500 (about 15% a year) on the whole bankroll after costs, with
-little exposure to BTC or stocks, a worst drawdown under 30%, and it must survive double costs, late entry,
-losing its best coin and its best trades, and small changes to every parameter. The thresholds are:
+little exposure to BTC, altcoins or stocks, a worst drawdown under 20%, and it must survive double costs, late
+entry, losing its best coin and its best trades, and small changes to every parameter. The thresholds are:
 {json.dumps(thresholds.load(), indent=1)}
 
 {INTERFACE}

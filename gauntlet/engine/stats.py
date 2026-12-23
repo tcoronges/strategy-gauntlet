@@ -29,7 +29,8 @@ class Metrics:
     sp500_sharpe: float
     beta_btc: float
     beta_sp500: float
-    alpha_daily: float         # daily return left after removing BTC and S&P exposure
+    beta_alts: float           # equal-weight index of every other live coin
+    alpha_daily: float         # daily return left after removing BTC, S&P and altcoin exposure
     alpha_sharpe: float        # per day, not annualised
     alpha_p: float             # one-sided block-bootstrap p-value that alpha <= 0
     mean_gross: float
@@ -59,32 +60,51 @@ def daily_returns(values: np.ndarray, start_value: float) -> np.ndarray:
     return path[1:] / np.maximum(path[:-1], 1e-9) - 1
 
 
+def with_unseen_disaster(x: np.ndarray) -> np.ndarray:
+    """Add one more day as bad as the worst day seen.
+
+    Many small wins and a rare large loss look like skill until the loss arrives. Assuming that one
+    more was only narrowly missed takes most of that illusion away (measured in docs/DESIGN.md).
+    """
+    return np.append(x, min(x.min(), 0.0))
+
+
 def block_bootstrap_means(x: np.ndarray, draws: int = BOOTSTRAPS, seed: int = 7) -> np.ndarray:
     """Means of resampled series, keeping runs of consecutive days together."""
     rng = np.random.default_rng(seed)
     n = len(x)
     blocks = math.ceil(n / BLOCK_DAYS)
-    starts = rng.integers(0, n, size=(draws, blocks))
-    index = (starts[:, :, None] + np.arange(BLOCK_DAYS)) % n
-    return x[index.reshape(draws, -1)[:, :n]].mean(axis=1)
+    out = []
+    for done in range(0, draws, BOOTSTRAPS):  # in batches, to keep memory use small
+        size = min(BOOTSTRAPS, draws - done)
+        starts = rng.integers(0, n, size=(size, blocks))
+        index = (starts[:, :, None] + np.arange(BLOCK_DAYS)) % n
+        out.append(x[index.reshape(size, -1)[:, :n]].mean(axis=1))
+    return np.concatenate(out)
 
 
-def p_value_positive(x: np.ndarray) -> float:
+def p_value_positive(x: np.ndarray, draws: int = BOOTSTRAPS) -> float:
     """One-sided p-value for mean(x) > 0, from the bootstrap spread of the mean."""
     if len(x) < 2 * BLOCK_DAYS or x.std() < 1e-12:
         return 1.0
-    centred = block_bootstrap_means(x - x.mean())
-    return float((1 + (centred >= x.mean()).sum()) / (1 + len(centred)))
+
+    def p(series: np.ndarray) -> float:
+        centred = block_bootstrap_means(series - series.mean(), draws)
+        return float((1 + (centred >= series.mean()).sum()) / (1 + draws))
+
+    return max(p(x), p(with_unseen_disaster(x)))
 
 
-def market_adjusted(
-    returns: np.ndarray, btc: np.ndarray, sp500: np.ndarray
-) -> tuple[np.ndarray, float, float]:
-    """Returns with BTC and S&P exposure removed, plus the two betas."""
-    design = np.column_stack([np.ones(len(returns)), btc, sp500])
+def draws_for(limit: float) -> int:
+    """Enough resamples for a p-value to be able to fall well below `limit`."""
+    return max(BOOTSTRAPS, math.ceil(20 / limit))
+
+
+def market_adjusted(returns: np.ndarray, factors: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Returns with the exposure to each factor (a column) removed, plus the exposures."""
+    design = np.column_stack([np.ones(len(returns)), factors])
     coefficients, *_ = np.linalg.lstsq(design, returns, rcond=None)
-    _, beta_btc, beta_sp500 = coefficients
-    return returns - beta_btc * btc - beta_sp500 * sp500, float(beta_btc), float(beta_sp500)
+    return returns - factors @ coefficients[1:], coefficients[1:]
 
 
 def deflated_sharpe(returns: np.ndarray, attempts: int) -> float:
@@ -92,10 +112,10 @@ def deflated_sharpe(returns: np.ndarray, attempts: int) -> float:
 
     Bailey & Lopez de Prado (2014), with the variance across attempts set to its zero-skill value.
     """
-    n = len(returns)
-    observed = sharpe(returns)
-    if n < 30 or observed == 0:
+    if len(returns) < 30 or returns.std() < 1e-12:
         return 0.0
+    returns = with_unseen_disaster(returns)
+    n, observed = len(returns), sharpe(returns)
     z = (returns - returns.mean()) / returns.std(ddof=1)
     skew, kurtosis = float((z**3).mean()), float((z**4).mean())
     best_of_nulls = 0.0
@@ -115,9 +135,11 @@ def days_needed(alpha_sharpe: float, p: float, power: float = 0.8, haircut: floa
     return ((NORMAL.inv_cdf(1 - p) + NORMAL.inv_cdf(power)) / expected) ** 2
 
 
-def measure(returns: np.ndarray, btc: np.ndarray, sp500: np.ndarray, gross: float, net: float) -> Metrics:
+def measure(returns: np.ndarray, factors: np.ndarray, gross: float, net: float) -> Metrics:
+    """Everything worth knowing about daily returns. The factors are BTC, the S&P 500 and altcoins."""
+    sp500 = factors[:, 1]
     total, sp_total = float(np.prod(1 + returns) - 1), float(np.prod(1 + sp500) - 1)
-    alpha, beta_btc, beta_sp500 = market_adjusted(returns, btc, sp500)
+    alpha, betas = market_adjusted(returns, factors)
     years = len(returns) / DAYS_PER_YEAR
     root = math.sqrt(DAYS_PER_YEAR)
     return Metrics(
@@ -131,8 +153,9 @@ def measure(returns: np.ndarray, btc: np.ndarray, sp500: np.ndarray, gross: floa
         sp500_max_drawdown=max_drawdown(sp500),
         sharpe=sharpe(returns) * root,
         sp500_sharpe=sharpe(sp500) * root,
-        beta_btc=beta_btc,
-        beta_sp500=beta_sp500,
+        beta_btc=float(betas[0]),
+        beta_sp500=float(betas[1]),
+        beta_alts=float(betas[2]),
         alpha_daily=float(alpha.mean()),
         alpha_sharpe=sharpe(alpha),
         alpha_p=p_value_positive(alpha),

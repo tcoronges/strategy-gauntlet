@@ -50,6 +50,28 @@ class Segment:
         path = np.concatenate([[column[self.first - 1]], column[self.first :][self.day_index]])
         return path[1:] / path[:-1] - 1
 
+    @cached_property
+    def alts(self) -> np.ndarray:
+        """Daily return of an equal-weight index of every live coin except BTC."""
+        rows = np.concatenate([[self.first - 1], self.first + self.day_index])
+        close = np.delete(self.panel.close[rows], self.panel.coins.index("BTC"), axis=1)
+        alive = np.delete(self.panel.alive[rows], self.panel.coins.index("BTC"), axis=1)
+        return panels.index_returns(np.where(alive, close, np.nan), close)
+
+    @cached_property
+    def factors(self) -> np.ndarray:
+        """The markets whose exposure does not count as skill, one column each."""
+        return np.column_stack([self.btc, self.sp500, self.alts])
+
+    def without(self, coin: str) -> "Segment":
+        """The same period in a world where one coin never existed."""
+        if coin not in self.panel.coins:
+            return self
+        keep = np.array([i for i, c in enumerate(self.panel.coins) if c != coin])
+        smaller = Segment(self.name, self.panel.columns(keep), self.first, self.benchmark_paths)
+        smaller.__dict__.update(stress=self.stress[:, keep], factors=self.factors)
+        return smaller
+
 
 class NotSealed(RuntimeError):
     pass

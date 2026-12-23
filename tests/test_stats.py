@@ -14,8 +14,8 @@ def test_drawdown():
 def test_market_exposure_is_removed():
     rng = np.random.default_rng(0)
     btc, sp = rng.normal(0, 0.03, 400), rng.normal(0, 0.01, 400)
-    alpha, beta_btc, beta_sp = stats.market_adjusted(0.001 + 0.5 * btc + 0.2 * sp, btc, sp)
-    assert (beta_btc, beta_sp) == (pytest.approx(0.5), pytest.approx(0.2))
+    alpha, betas = stats.market_adjusted(0.001 + 0.5 * btc + 0.2 * sp, np.column_stack([btc, sp]))
+    assert betas == pytest.approx([0.5, 0.2])
     assert alpha == pytest.approx(np.full(400, 0.001))
 
 
@@ -50,3 +50,20 @@ def test_deflated_sharpe_for_one_attempt_matches_the_normal_formula():
 def test_days_needed_grows_as_the_edge_shrinks():
     assert stats.days_needed(0.2, 0.05) < stats.days_needed(0.1, 0.05)
     assert stats.days_needed(-0.1, 0.05) == math.inf
+
+
+def test_small_wins_with_a_rare_crash_do_not_pass_as_skill():
+    rng = np.random.default_rng(5)
+    passes = 0
+    for _ in range(200):
+        active, wins = rng.random(230) < 0.3, rng.random(230) < 0.85
+        returns = np.where(active, np.where(wins, 0.01, -0.0567), 0.0)  # zero on average
+        passes += stats.p_value_positive(returns) <= 0.0167
+    assert passes / 200 < 0.05
+
+
+def test_a_late_look_can_still_be_passed():
+    returns = np.random.default_rng(6).normal(0.01, 0.01, 230)
+    limit = 0.10 / (30 * 31)
+    assert stats.p_value_positive(returns) > limit
+    assert stats.p_value_positive(returns, stats.draws_for(limit)) <= limit

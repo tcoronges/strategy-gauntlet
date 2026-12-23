@@ -6,10 +6,12 @@
 min_round_trips = 100
 min_coins = 10
 must_beat_sp500 = true             # total return on the whole bankroll, same dates, dividends included
-max_drawdown = 0.30
+max_drawdown = 0.20                # tighter than the kill rule, which must leave room for bad luck
 max_abs_beta_btc = 0.30            # beta of daily bankroll returns: not a disguised crypto bet
+max_abs_beta_alts = 0.30           # equal-weight index of all other coins
 max_abs_beta_sp500 = 0.50
 min_deflated_sharpe = 0.90         # probability the edge is real after counting every attempt so far
+max_similarity = 0.95              # correlation of daily returns with an idea already criticised or locked-tested
 
 [attacks]                          # each one must hold on development history
 min_return_without_best_coin = 0.0
@@ -20,13 +22,15 @@ cost_multiplier = 2.0
 min_return_double_cost = 0.0
 min_share_positive_quarters = 0.60
 neighbour_change = 0.25            # every numeric parameter moved up and down by this fraction
+min_neighbours = 4                 # nearby settings that actually change a decision
 min_share_positive_neighbours = 0.70
+max_knife_edges = 0                # settings that lose money both when raised and when lowered
 capacity_bankroll_usd = 3000.0     # must still beat the S&P 500 at this size
 
 [locked]                           # one look per idea
 min_round_trips = 30
 must_beat_sp500 = true
-max_drawdown = 0.30
+max_drawdown = 0.20
 min_return_without_best_coin = 0.0
 min_return_double_cost = 0.0
 # The k-th look at the locked slice must reach p <= family_error / (k * (k + 1)).
@@ -34,17 +38,21 @@ min_return_double_cost = 0.0
 family_error = 0.10
 
 [forward]                          # paper trading, before "ready for a small real-money test"
+# One judging day, fixed when the account opens: the days needed for a real edge to show, between
+# these two. Judging every day until it passes would let luck through four times as often.
 min_days = 90
+max_days = 365
 min_round_trips = 40
 must_beat_sp500 = true
 max_p_value = 0.05                 # market-adjusted daily return above zero
 min_return_without_best_trades = 0.0
 best_trades_removed = 2
 min_share_of_backtest_trade = 0.50 # average trade at least half of what the backtest predicts
-give_up_after_days = 365
 
 [kill]                             # enforced by the paper trader; permanent for that strategy
-max_drawdown = 0.20
+max_drawdown = 0.25
 max_day_loss = 0.10
 min_round_trips_for_shortfall = 20
-shortfall_percentile = 0.05        # worse than this share of outcomes the backtest predicts
+shortfall_share = 0.005            # worse than this share of outcomes the backtest predicts
+recent_round_trips = 40            # the same test on only the latest trades, to notice an edge that died
+recent_shortfall_share = 0.0005

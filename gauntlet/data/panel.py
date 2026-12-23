@@ -103,6 +103,13 @@ def build(paths: list[Path], start: int, end: int) -> Panel:
     return Panel(times, open_, high, low, close, volume, last, premium_mean, paid, alive, coins)
 
 
+def index_returns(start: np.ndarray, end: np.ndarray) -> np.ndarray:
+    """Equal-weight return from each row of `start` to the next row of `end`; missing coins are left out."""
+    change = end[1:] / start[:-1] - 1
+    count = np.isfinite(change).sum(axis=1)
+    return np.nansum(change, axis=1) / np.maximum(count, 1)
+
+
 def benchmark_series(paths: list[Path], day_ends: np.ndarray) -> np.ndarray:
     """S&P 500 total return index at each day end (midnight UTC after the close)."""
     rows = sorted(_read(paths, "SELECT t, close FROM benchmark", ()))

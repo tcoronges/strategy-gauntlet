@@ -1,6 +1,7 @@
 """Prove the engine before trusting it.
 
-  1. Random strategies on real history must fail.
+  1. Random strategies on real history must fail, and must keep failing when trading is free, which
+     leaves only the statistics to stop them.
   2. A strategy that peeks at the future must be caught.
   3. A fake edge planted in synthetic prices must be found, and must vanish when it is not planted.
   4. Buying and holding BTC must reproduce BTC's return minus known costs.
@@ -73,14 +74,14 @@ def synthetic_panel(edge: float, bars: int = 3000, coins: int = 40, seed: int = 
     )
 
 
-def check_random(history: list[segments.Segment], costs) -> dict:
+def check_random(history: list[segments.Segment], costs, attempts: int, allowed: int, about: str) -> dict:
     rng = np.random.default_rng(1)
     passes = 0
     for _ in range(RANDOM_STRATEGIES):
         weights = [random_weights(s.panel, rng) for s in history]
-        passes += gates.passed(gates.development(evaluate(weights, history, costs), attempts=1))
-    return {"name": "random strategies that pass", "value": passes, "of": RANDOM_STRATEGIES,
-            "passed": passes == 0}
+        passes += gates.passed(gates.development(evaluate(weights, history, costs), attempts))
+    return {"name": f"random strategies that pass {about}", "value": passes, "of": RANDOM_STRATEGIES,
+            "passed": passes <= allowed}
 
 
 def check_peeking(history: list[segments.Segment]) -> dict:
@@ -120,7 +121,8 @@ def check_buy_and_hold(history: list[segments.Segment], costs) -> dict:
 def run() -> bool:
     history, costs = segments.development(), cost_models.load()
     checks = [
-        check_random(history, costs),
+        check_random(history, costs, attempts=1, allowed=0, about="with real costs"),
+        check_random(history, costs.times(0), attempts=10, allowed=2, about="with no costs"),
         check_peeking(history),
         check_planted(costs, edge=0.01, should_pass=True),
         check_planted(costs, edge=0.0, should_pass=False),

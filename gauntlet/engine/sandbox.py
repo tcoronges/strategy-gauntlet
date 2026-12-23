@@ -63,6 +63,12 @@ ALLOWED_NODES = (
 )
 
 
+# Numbers that describe the data rather than a choice: indexes, halves, bars and hours in a day.
+# Any other number must be in PARAMS, where the "nearby settings" attack can move it.
+PLAIN_NUMBERS = {0, 0.5, 1, 2, 4, 6, 24, 100}
+SMALLEST_CHOICE = 1e-6     # below this a number only avoids dividing by zero
+
+
 class UnsafeCode(ValueError):
     pass
 
@@ -102,7 +108,17 @@ def check_code(code: str) -> ast.Module:
     if "weights" not in names:
         raise UnsafeCode("the file must define weights(panel, p)")
     read_params(code)
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PARAMS"):
+            _require_plain_numbers(node)
     return tree
+
+
+def _require_plain_numbers(tree: ast.AST) -> None:
+    for node in ast.walk(tree):
+        value = getattr(node, "value", None) if isinstance(node, ast.Constant) else None
+        if type(value) in (int, float) and value not in PLAIN_NUMBERS and value > SMALLEST_CHOICE:
+            raise UnsafeCode(f"line {node.lineno}: the number {value} must be a named entry in PARAMS")
 
 
 def read_params(code: str) -> dict[str, float]:
