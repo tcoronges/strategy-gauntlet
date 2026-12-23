@@ -47,6 +47,16 @@ def apply_fill(db: sqlite3.Connection, strategy: str, coin: str, fill: Fill, t: 
     return fee
 
 
+def stop(db: sqlite3.Connection, account: sqlite3.Row, status: str, reason: str, t: int) -> None:
+    """End an account for good. The trader then closes whatever it still holds."""
+    name = account["strategy"]
+    db.execute("UPDATE accounts SET status=?, reason=?, ended=? WHERE strategy=?", (status, reason, t, name))
+    db.execute("DELETE FROM goals WHERE strategy=?", (name,))
+    db.execute(
+        "INSERT INTO goals SELECT strategy, coin, 0, 0, ?, 1 FROM positions WHERE strategy=?", (t, name)
+    )
+
+
 def mark(db: sqlite3.Connection, strategy: str, prices: dict[str, float]) -> None:
     for p in db.execute("SELECT * FROM positions WHERE strategy=?", (strategy,)).fetchall():
         price = prices.get(p["coin"])

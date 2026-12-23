@@ -36,8 +36,7 @@ def account_lines(a: dict) -> list[str]:
     line = f"- {name}: {percent(f['total_return'])} in {f['days']} days; the S&P 500 made "
     line += f"{percent(f['sp500_return'])}. {f['round_trips']} finished trades."
     if a["is_strategy"]:
-        needed = f["days_needed"]
-        line += f" It needs about {needed} days before the result means anything." if needed else ""
+        line += f" It is judged once, after {f['judged_after']} days; until then the result means nothing."
     return [line]
 
 

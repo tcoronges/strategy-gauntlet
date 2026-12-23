@@ -19,7 +19,7 @@ from gauntlet.paper import db as records
 from gauntlet.report.status import beat
 from gauntlet.research import judge, ledger, strategies
 
-ACTIVE, KILLED = "active", "killed"
+ACTIVE, KILLED, FINISHED = "active", "killed", "finished"
 CANARY = "canary"
 MARK_SECONDS = 60
 REFRESH_SECONDS = 45       # longest stretch of downloading between two marks
@@ -97,16 +97,12 @@ class Trader:
     def stop(self, account: sqlite3.Row, reason: str) -> None:
         """Kill a strategy for good: no new orders, and every position is closed."""
         name, now = account["strategy"], int(time.time() * 1000)
-        self.db.execute(
-            "UPDATE accounts SET status=?, reason=?, ended=? WHERE strategy=?", (KILLED, reason, now, name)
-        )
-        self.db.execute(
-            "UPDATE goals SET weight=0, target_units=0, pending=1, decided=? WHERE strategy=?", (now, name)
-        )
+        broker.stop(self.db, account, KILLED, reason, now)
         identity = {"strategy": name, "trial": account["trial"], "code": account["code"]}
-        ledger.append("kill", **identity, reason=reason)
+        records.queue_log(self.db, "kill", **identity, reason=reason)
         if account["kind"] != CANARY:
-            ledger.append("verdict", **identity, label=judge.REJECTED, reason=f"paper trading: {reason}")
+            reason = f"paper trading: {reason}"
+            records.queue_log(self.db, "verdict", **identity, label=judge.REJECTED, reason=reason)
         print(f"KILLED {name}: {reason}", flush=True)
 
     # --- every hour ----------------------------------------------------------------------------
@@ -244,8 +240,9 @@ def run() -> None:
             trader.settle_funding()
             trader.decide()
             trader.work_orders()
+            records.flush_log(trader.db)
             beat("paper", f"{len(records.accounts(trader.db, ACTIVE))} active accounts")
-        except (ApiError, live.IncompleteData, OSError, ValueError, KeyError) as e:
+        except (ApiError, live.IncompleteData, OSError, ValueError, KeyError, ledger.Tampered) as e:
             print(f"paper trader: {type(e).__name__}: {e}", flush=True)
             beat("paper_error", f"{type(e).__name__}: {e}", ok=False)
         busy = trader.refreshing[1]

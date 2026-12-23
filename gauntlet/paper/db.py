@@ -5,6 +5,7 @@ import sqlite3
 from pathlib import Path
 
 from gauntlet import config
+from gauntlet.research import ledger
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts(
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS equity(
     strategy TEXT, t INTEGER, equity REAL, gross REAL, net REAL, PRIMARY KEY(strategy, t));
 CREATE TABLE IF NOT EXISTS comparisons(
     strategy TEXT, t INTEGER, result TEXT, PRIMARY KEY(strategy, t));
+CREATE TABLE IF NOT EXISTS log_queue(id INTEGER PRIMARY KEY, kind TEXT, body TEXT);
 """
 
 
@@ -57,6 +59,19 @@ def positions(db: sqlite3.Connection, strategy: str) -> list[sqlite3.Row]:
 
 def equity_of(db: sqlite3.Connection, account: sqlite3.Row) -> float:
     return account["cash"] + sum(p["units"] * p["mark"] for p in positions(db, account["strategy"]))
+
+
+def queue_log(db: sqlite3.Connection, kind: str, **body) -> None:
+    """Remember an entry for the trial log. A damaged log must never stop a kill from happening."""
+    db.execute("INSERT INTO log_queue(kind, body) VALUES(?,?)", (kind, json.dumps(body)))
+
+
+def flush_log(db: sqlite3.Connection) -> None:
+    """Write queued entries to the trial log. Those that fail stay queued and are tried again."""
+    for row in db.execute("SELECT * FROM log_queue ORDER BY id").fetchall():
+        ledger.append(row["kind"], **json.loads(row["body"]))
+        with db:
+            db.execute("DELETE FROM log_queue WHERE id=?", (row["id"],))
 
 
 def expected(account: sqlite3.Row) -> dict:

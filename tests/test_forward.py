@@ -42,25 +42,33 @@ def good(days, seed=0):
     return np.random.default_rng(seed).normal(0.004, 0.008, days)
 
 
-def test_a_real_edge_earns_the_label_after_enough_days():
-    db, account = account_with(good(120))
+def test_a_real_edge_earns_the_label_on_its_judging_day():
+    db, account = account_with(good(121))
     f = forward.measure(db, account)
-    assert f.days == 120 and f.days_needed == 121 and len(f.curve) == len(f.dates) == 121
-    assert f.sp500_return == pytest.approx(1.0003**120 - 1, rel=0.02)
+    assert f.days == f.judged_after == 121 and len(f.curve) == len(f.dates) == 122
+    assert f.sp500_return == pytest.approx(1.0003**121 - 1, rel=0.02)
     assert forward.decide(db, account) == judge.READY
     assert judge.labels()["s"]["label"] == judge.READY
 
 
-def test_the_same_edge_is_not_enough_after_a_month():
-    db, account = account_with(good(30))
+def test_nothing_is_judged_before_its_day_however_good_it_looks():
+    db, account = account_with(good(120))
     assert forward.decide(db, account) is None
 
 
-def test_trades_far_worse_than_the_backtest_block_the_label():
-    db, account = account_with(good(120), trade_return=0.004)
+def test_trades_far_worse_than_the_backtest_end_in_rejection_and_a_closed_account():
+    db, account = account_with(good(121), trade_return=0.004)
+    assert forward.decide(db, account) == judge.REJECTED
+    assert "average trade" in judge.labels()["s"]["reason"]
+    assert records.accounts(db)[0]["status"] == "finished"
+
+
+def test_too_few_trades_postpone_the_judgement_but_not_for_ever():
+    db, account = account_with(good(121), trades=10)
     assert forward.decide(db, account) is None
+    assert forward.judging_day({"days_needed": 5000}) == 365 and forward.judging_day({"days_needed": 3}) == 90
 
 
-def test_no_edge_is_given_up_after_a_year():
-    db, account = account_with(np.random.default_rng(1).normal(-0.0002, 0.01, 366))
+def test_no_edge_is_rejected_after_a_year():
+    db, account = account_with(np.random.default_rng(1).normal(-0.0002, 0.01, 366), trades=10)
     assert forward.decide(db, account) == judge.REJECTED

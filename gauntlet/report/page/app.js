@@ -149,7 +149,6 @@ function checkValue(name, value) {
 
 function account(a) {
   const f = a.forward;
-  const needed = a.days_needed || 0;
   const card = el("div", "card", el("h3", "", a.strategy, " ",
     el("span", `tag ${a.status === "active" ? "plain" : "bad"}`, a.status)));
   if (!a.is_strategy) card.append(el("p", "quiet", "A check that fills, funding and records work. Not a strategy."));
@@ -157,9 +156,8 @@ function account(a) {
   card.append(el("p", "", `$${a.equity.toFixed(2)} of $${a.bankroll}, started ${day(a.started)}. `
     + (a.positions.length ? `Holding ${a.positions.map((p) => `${p.coin} $${p.usd}`).join(", ")}.` : "Holding nothing.")));
   if (a.is_strategy) {
-    const minimum = f && f.days_needed ? f.days_needed : Math.ceil(needed);
-    card.append(el("p", "", `${f ? f.days : 0} days done. The result means nothing before about `
-      + `${minimum || "an unknown number of"} days.`));
+    card.append(el("p", "", `Day ${f ? f.days : 0} of ${a.judged_after}. It is judged once, on the last day. `
+      + "Until then the result means nothing."));
   }
   if (f) {
     card.append(el("p", "", `Since ${f.dates[0]}: ${percent(f.total_return, 2)}, S&P 500 ${percent(f.sp500_return, 2)}. `
@@ -194,13 +192,13 @@ function strategyRow(s) {
     el("p", "", s.reason), s.critic ? el("p", "", `The critic: ${s.critic}`) : null);
   return [s.title, el("span", tag, s.label), percent(d.total_return), percent(d.sp500_return),
     percent(-d.max_drawdown), percent(-d.sp500_max_drawdown), number(d.sharpe), number(d.sp500_sharpe),
-    number(d.beta_btc), number(d.beta_sp500), why];
+    number(d.beta_btc), number(d.beta_sp500), number(d.beta_alts), why];
 }
 
 function strategies() {
   if (!data.strategies.length) return el("div", "card", "Nothing has been tested yet.");
   return el("div", "card", table([text("Strategy"), text("Label"), num("Return"), num("S&P 500"), num("Worst drop"),
-    num("S&P drop"), num("Sharpe"), num("S&P Sharpe"), num("BTC beta"), num("S&P beta"), text("Why")],
+    num("S&P drop"), num("Sharpe"), num("S&P Sharpe"), num("BTC beta"), num("S&P beta"), num("Altcoin beta"), text("Why")],
   data.strategies.map(strategyRow)),
   el("p", "quiet", "Development history only, whole bankroll, after all costs. Passing here is not proof. "
     + `${data.locked_looks} looks at the locked history used; the next one must reach p ≤ ${number(data.next_locked_p, 4)}.`));

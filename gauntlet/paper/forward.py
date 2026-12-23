@@ -4,17 +4,23 @@
 """
 
 import sqlite3
+import time
 from dataclasses import dataclass
 
 import numpy as np
 
-from gauntlet.config import DAY_MS, MARKET_DB, iso
+from gauntlet.config import DAY_MS, MARKET_DB, bar_ms, iso
 from gauntlet.data import panel as panels
 from gauntlet.engine import stats
+from gauntlet.paper import broker
 from gauntlet.paper import db as records
-from gauntlet.paper.trader import ACTIVE, CANARY
+from gauntlet.paper.trader import ACTIVE, CANARY, FINISHED
 from gauntlet.research import judge, ledger, thresholds
 from gauntlet.research.gates import Check, above, at_least, at_most, passed
+
+
+class MissingData(RuntimeError):
+    pass
 
 
 @dataclass
@@ -28,7 +34,7 @@ class Forward:
     expected_trade: float
     without_best: float
     p_value: float
-    days_needed: int | None
+    judged_after: int          # days; fixed when the account opened
     dates: list[str]
     curve: list[float]
     sp500_curve: list[float]
@@ -52,15 +58,24 @@ def _daily(values: np.ndarray) -> np.ndarray:
     return values[1:] / values[:-1] - 1
 
 
-def btc_closes(ends: np.ndarray) -> np.ndarray:
+def market_returns(ends: np.ndarray) -> np.ndarray:
+    """Daily returns of BTC, the S&P 500 and an equal-weight altcoin index between those midnights."""
     db = sqlite3.connect(f"file:{MARKET_DB}?mode=ro", uri=True)
-    rows = db.execute(
-        "SELECT t,c FROM candles WHERE coin='BTC' AND bar='4h' AND t>=? ORDER BY t",
-        (int(ends[0]) - 2 * DAY_MS,),
-    ).fetchall()
+    rows = db.execute("SELECT coin, t+?, c FROM candles WHERE bar='4h' AND t>=? AND (t+?)%?=0",
+                      (bar_ms(), int(ends[0]) - bar_ms(), bar_ms(), DAY_MS)).fetchall()
     db.close()
-    closes = np.array([r[0] for r in rows]) + DAY_MS // 6
-    return np.array([r[1] for r in rows])[np.searchsorted(closes, ends, side="right") - 1]
+    coins = {c: i for i, c in enumerate(sorted({r[0] for r in rows} | {"BTC"}))}
+    closes = np.full((len(ends), len(coins)), np.nan)
+    for coin, t, close in rows:
+        day = (t - int(ends[0])) // DAY_MS
+        if day < len(ends):
+            closes[day, coins[coin]] = close
+    if not np.isfinite(closes[:, coins["BTC"]]).all():
+        raise MissingData("BTC prices are missing for some of these days")
+    btc = closes[:, coins["BTC"]]
+    others = np.delete(closes, coins["BTC"], axis=1)
+    sp500 = panels.benchmark_series([MARKET_DB], ends)
+    return np.column_stack([_daily(btc), _daily(sp500), panels.index_returns(others, others)])
 
 
 def measure(db: sqlite3.Connection, account: sqlite3.Row) -> Forward | None:
@@ -68,13 +83,19 @@ def measure(db: sqlite3.Connection, account: sqlite3.Row) -> Forward | None:
     ends, equity = day_end_equity(db, account)
     if len(ends) < 2:
         return None
-    returns, sp500 = _daily(equity), _daily(panels.benchmark_series([MARKET_DB], ends))
-    alpha = stats.market_adjusted(returns, _daily(btc_closes(ends)), sp500)[0]
+    try:
+        factors = market_returns(ends)
+    except MissingData:  # just after midnight, before the daily download
+        ends, equity = ends[:-1], equity[:-1]
+        if len(ends) < 2:
+            return None
+        factors = market_returns(ends)
+    returns, sp500 = _daily(equity), factors[:, 1]
+    alpha = stats.market_adjusted(returns, factors)[0]
     trades = db.execute("SELECT pnl,notional FROM trades WHERE strategy=?", (account["strategy"],)).fetchall()
     per_trade = [t["pnl"] / t["notional"] for t in trades if t["notional"] > 0]
     rule, expected = thresholds.load()["forward"], records.expected(account)
     best = sum(sorted((t["pnl"] for t in trades), reverse=True)[: rule["best_trades_removed"]])
-    needed = expected.get("days_needed")
     return Forward(
         days=len(returns),
         total_return=float(equity[-1] / equity[0] - 1),
@@ -85,17 +106,23 @@ def measure(db: sqlite3.Connection, account: sqlite3.Row) -> Forward | None:
         expected_trade=expected.get("mean_trade_return", 0.0),
         without_best=float((equity[-1] - equity[0] - best) / equity[0]),
         p_value=stats.p_value_positive(alpha),
-        days_needed=max(rule["min_days"], int(np.ceil(needed))) if needed else None,
+        judged_after=judging_day(expected),
         dates=[iso(int(t))[:10] for t in ends],
         curve=[round(float(v / equity[0]), 6) for v in equity],
         sp500_curve=[1.0, *(round(float(v), 6) for v in np.cumprod(1 + sp500))],
     )
 
 
+def judging_day(expected: dict) -> int:
+    """How many days this strategy must run before its one judgement."""
+    rule, needed = thresholds.load()["forward"], expected.get("days_needed")
+    return int(np.clip(np.ceil(needed or rule["max_days"]), rule["min_days"], rule["max_days"]))
+
+
 def checks(f: Forward) -> list[Check]:
     rule = thresholds.load()["forward"]
     return [
-        at_least("days", f.days, rule["min_days"]),
+        at_least("days", f.days, f.judged_after),
         at_least("round trips", f.round_trips, rule["min_round_trips"]),
         above("return above the S&P 500", f.total_return, round(f.sp500_return, 6)),
         at_most("p-value", f.p_value, rule["max_p_value"]),
@@ -106,21 +133,23 @@ def checks(f: Forward) -> list[Check]:
 
 
 def decide(db: sqlite3.Connection, account: sqlite3.Row) -> str | None:
-    """Give the final label, give up, or keep waiting (None). Judged once a day."""
+    """Judge an account once, on its fixed day, or later if it still has too few trades by then."""
     f = measure(db, account)
     if f is None or judge.labels().get(account["strategy"], {}).get("label") != judge.PAPER:
         return None
-    result = checks(f)
+    rule, result = thresholds.load()["forward"], checks(f)
+    if f.days < f.judged_after or (f.round_trips < rule["min_round_trips"] and f.days < rule["max_days"]):
+        return None
     identity = {k: account[k] for k in ("strategy", "trial", "code")}
     shown = [c.as_dict() for c in result]
-    if passed(result):
-        ledger.append("verdict", **identity, label=judge.READY, reason="passed paper trading", checks=shown)
-        return judge.READY
-    if f.days >= thresholds.load()["forward"]["give_up_after_days"]:
-        reason = f"no result after {f.days} days of paper trading"
-        ledger.append("verdict", **identity, label=judge.REJECTED, reason=reason, checks=shown)
-        return judge.REJECTED
-    return None
+    label = judge.READY if passed(result) else judge.REJECTED
+    missed = "; ".join(c.name for c in result if not c.passed)
+    reason = f"paper trading for {f.days} days: " + (f"failed on {missed}" if missed else "passed")
+    ledger.append("verdict", **identity, label=label, reason=reason, checks=shown)
+    if label == judge.REJECTED:
+        with db:
+            broker.stop(db, account, FINISHED, reason, int(time.time() * 1000))
+    return label
 
 
 def run() -> None:

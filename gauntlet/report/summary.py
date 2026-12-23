@@ -50,7 +50,7 @@ def _accounts() -> list[dict]:
                            "pnl": round(p["pnl"], 2)} for p in held],
             "forward": asdict(progress) if progress else None,
             "checks": [c.as_dict() for c in forward.checks(progress)] if progress else [],
-            "days_needed": records.expected(account).get("days_needed"),
+            "judged_after": forward.judging_day(records.expected(account)),
             "comparison": compare.latest(db, account["strategy"]),
         })
     db.close()

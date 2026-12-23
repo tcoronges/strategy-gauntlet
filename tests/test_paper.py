@@ -131,7 +131,7 @@ def trader(monkeypatch):
 
 def decide(trader, targets, age_ms=60_000):
     made = trader.db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0]
-    bar = int(time.time() * 1000) - bar_ms() - age_ms - made  # every decision needs its own bar
+    bar = int(time.time() * 1000) - bar_ms() - age_ms - 1000 * made  # every decision needs its own bar
     trader.set_goals(records.accounts(trader.db)[0], bar, targets)
     trader.work_orders()
 
@@ -164,10 +164,11 @@ def test_late_decision_may_close_but_not_open(trader):
 
 def test_drawdown_kill_closes_everything_and_is_permanent(trader):
     decide(trader, {"X": 0.5})
-    trader.api.price = 55.0
+    trader.api.price = 45.0
     trader.mark()
     account = records.accounts(trader.db)[0]
     assert account["status"] == KILLED and "peak" in account["reason"]
+    records.flush_log(trader.db)
     trader.work_orders()
     assert not records.positions(trader.db, "s")
     trader.api.price = 500.0
@@ -183,6 +184,28 @@ def test_shortfall_kill_needs_enough_trades_and_a_bad_result():
     assert kill.reason_to_stop(300, 300, 300, [-0.02] * 19, expected) is None
     assert "backtest" in kill.reason_to_stop(300, 300, 300, [-0.02] * 20, expected)
     assert kill.reason_to_stop(300, 300, 300, [0.01] * 20, expected) is None
+
+
+def test_a_dead_edge_is_noticed_in_the_latest_trades():
+    expected = list(np.random.default_rng(0).normal(0.01, 0.02, 200))
+    good_then_bad = [0.02] * 100 + [-0.01] * 40
+    assert "the last 40" in kill.reason_to_stop(300, 300, 300, good_then_bad, expected)
+
+
+def test_a_damaged_log_does_not_prevent_a_kill(trader):
+    decide(trader, {"X": 0.5})
+    ledger.append("note", x=1)
+    good = ledger.config.LEDGER.read_text()
+    ledger.config.LEDGER.write_text(good.replace('"x": 1', '"x": 2'))
+    trader.api.price = 45.0
+    trader.mark()
+    trader.work_orders()
+    assert records.accounts(trader.db)[0]["status"] == KILLED and not records.positions(trader.db, "s")
+    with pytest.raises(ledger.Tampered):
+        records.flush_log(trader.db)
+    ledger.config.LEDGER.write_text(good)
+    records.flush_log(trader.db)
+    assert judge.labels()["s"]["label"] == judge.REJECTED
 
 
 def test_missing_last_bar_is_an_error_not_a_decision(monkeypatch):
