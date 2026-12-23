@@ -1,0 +1,1 @@
+{"strategy":"pipeline_canary","t":1798002325539,"result":"{\"paper\": {\"return\": 0.0, \"round_trips\": 0, \"fills\": 0, \"refused\": 0, \"costs_usd\": 0, \"slippage_bps\": null, \"median_quote_age_ms\": null, \"funding_usd\": 0, \"open_positions\": 0}, \"backtest\": null}"}
