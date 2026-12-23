@@ -24,6 +24,7 @@ from gauntlet.engine.simulate import simulate
 from gauntlet.research import gates, ledger, thresholds
 
 RANDOM_STRATEGIES = 60
+FIRST_ATTEMPT = 15         # the first idea judged here already counts the attempts made before this project
 
 PEEKING = """
 PARAMS = {"size": 0.1}
@@ -121,7 +122,7 @@ def check_buy_and_hold(history: list[segments.Segment], costs) -> dict:
 def run() -> bool:
     history, costs = segments.development(), cost_models.load()
     checks = [
-        check_random(history, costs, attempts=1, allowed=0, about="with real costs"),
+        check_random(history, costs, FIRST_ATTEMPT, allowed=0, about="with real costs"),
         check_random(history, costs.times(0), attempts=10, allowed=2, about="with no costs"),
         check_peeking(history),
         check_planted(costs, edge=0.01, should_pass=True),
