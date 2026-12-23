@@ -20,6 +20,10 @@ from gauntlet.research import judge, strategies, thresholds
 CANARY_NAME = "pipeline_canary"
 
 
+class NotAllowed(RuntimeError):
+    pass
+
+
 def expectation(strategy: strategies.Strategy) -> dict:
     """What the backtest says paper trading should look like."""
     history = segments.development()
@@ -40,8 +44,11 @@ def open_account(strategy: strategies.Strategy, kind: str, expected: dict) -> No
     trial = strategies.trial_id(strategy)
     identity = {"strategy": strategy.name, "trial": trial, "code": strategy.fingerprint}
     db = records.connect()
-    if db.execute("SELECT 1 FROM accounts WHERE strategy=?", (strategy.name,)).fetchone():
-        raise SystemExit(f"{strategy.name} already has a record; a new attempt needs a new name")
+    if existing := records.account(db, strategy.name):
+        if (existing["code"], existing["status"]) != (strategy.fingerprint, ACTIVE):
+            raise NotAllowed(f"{strategy.name} already has a record; a new attempt needs a new name")
+        records.flush_log(db)  # opened before, but a crash came before the log entry
+        return
     summary = {k: v for k, v in expected.items() if k != "trade_returns"}
     with records.writing(db):
         db.execute(
@@ -59,7 +66,7 @@ def start(name: str) -> None:
     strategy = strategies.load(name)
     label = judge.labels().get(name, {})
     if label.get("label") != judge.PASSED_HISTORY or label["trial"] != strategies.trial_id(strategy):
-        raise SystemExit(f"{name} has not passed history: {label.get('label', 'never tested')}")
+        raise NotAllowed(f"{name} has not passed history: {label.get('label', 'never tested')}")
     open_account(strategy, "strategy", expectation(strategy))
 
 

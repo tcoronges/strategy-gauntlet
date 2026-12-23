@@ -61,25 +61,30 @@ class RateBudget:
 
 
 class Hyperliquid:
-    def __init__(self, reserve: int = 0, budget: RateBudget | None = None):
+    """`retries` and `timeout` decide how long one failing call can hold up its caller."""
+
+    def __init__(self, reserve: int = 0, budget: RateBudget | None = None,
+                 retries: int = RETRIES, timeout: float = 20.0):
         self.url = settings()["data"]["api_url"]
         self.budget = budget or RateBudget()
-        self.reserve = reserve
+        self.reserve, self.retries, self.timeout = reserve, retries, timeout
 
-    def call(self, body: dict, weight: int, retries: int = RETRIES):
+    def call(self, body: dict, weight: int, retries: int | None = None):
         error: Exception | None = None
+        retries = retries or self.retries
         for attempt in range(retries):
+            last = attempt == retries - 1
             self.budget.take(weight, self.reserve)
             try:
-                return post_json(self.url, body)
+                return post_json(self.url, body, self.timeout)
             except urllib.error.HTTPError as e:
                 error = e
                 if e.code != 429 and e.code < 500:
                     break
-                time.sleep(min(60, 5 * 2**attempt))
+                time.sleep(0 if last else min(60, 5 * 2**attempt))
             except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
                 error = e
-                time.sleep(min(30, 2**attempt))
+                time.sleep(0 if last else min(30, 2**attempt))
         raise ApiError(f"{body.get('type')}: {error}")
 
     def contexts(self, dex: str = "") -> tuple[list[dict], list[dict]]:

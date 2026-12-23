@@ -26,6 +26,7 @@ class Snapshot:
     oracle: dict[str, float]
     day_volume: dict[str, float]
     decimals: dict[str, int]
+    funding: dict[str, float]
     delisted: set[str]
 
     @property
@@ -41,7 +42,8 @@ def snapshot(api: Hyperliquid) -> Snapshot:
         {u["name"]: float(c["markPx"]) for u, c in rows},
         {u["name"]: float(c["oraclePx"]) for u, c in rows},
         {u["name"]: float(c["dayNtlVlm"]) for u, c in rows},
-        {u["name"]: u["szDecimals"] for u, _ in rows},
+        {u["name"]: u["szDecimals"] for u in universe},
+        {u["name"]: float(c.get("funding") or 0.0) for u, c in rows},
         {u["name"] for u in universe if u.get("isDelisted")},
     )
 

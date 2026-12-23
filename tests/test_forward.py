@@ -80,3 +80,17 @@ def test_too_few_trades_postpone_the_judgement_but_not_for_ever():
 def test_no_edge_is_rejected_after_a_year():
     db, account = account_with(np.random.default_rng(1).normal(-0.0002, 0.01, 366), trades=10)
     assert forward.decide(db, account) == judge.REJECTED
+
+
+def test_an_account_killed_during_the_judgement_stays_rejected(monkeypatch):
+    db, account = account_with(good(121))
+    real = forward.measure
+
+    def killed_meanwhile(db, account):
+        result = real(db, account)
+        with db:
+            db.execute("UPDATE accounts SET status='killed'")
+        return result
+
+    monkeypatch.setattr(forward, "measure", killed_meanwhile)
+    assert forward.decide(db, account) is None

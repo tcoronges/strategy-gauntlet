@@ -158,6 +158,8 @@ def decide(db: sqlite3.Connection, account: sqlite3.Row) -> str | None:
     missed = "; ".join(c.name for c in result if not c.passed)
     reason = f"paper trading for {f.days} days: " + (f"failed on {missed}" if missed else "passed")
     with records.writing(db):
+        if records.account(db, account["strategy"])["status"] != ACTIVE:
+            return None  # the trader stopped it in the meantime, and that is final
         records.queue_log(db, "verdict", **identity, label=label, reason=reason, checks=shown)
         if label == judge.REJECTED:
             broker.stop(db, account, FINISHED, reason, int(time.time() * 1000))

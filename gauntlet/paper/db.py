@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -82,15 +83,16 @@ def equity_of(db: sqlite3.Connection, account: sqlite3.Row) -> float:
     return account["cash"] + sum(p["units"] * p["mark"] for p in positions(db, account["strategy"]))
 
 
-def equity_before(db: sqlite3.Connection, strategy: str, t: int) -> float | None:
-    """The last recorded equity before a moment."""
-    row = db.execute("SELECT equity FROM equity WHERE strategy=? AND t<? ORDER BY t DESC LIMIT 1",
-                     (strategy, t)).fetchone()
+def equity_before(db: sqlite3.Connection, strategy: str, t: int, since: int = 0) -> float | None:
+    """The last recorded equity before a moment, but not from before `since`."""
+    row = db.execute("SELECT equity FROM equity WHERE strategy=? AND t<? AND t>=? ORDER BY t DESC LIMIT 1",
+                     (strategy, t, since)).fetchone()
     return row["equity"] if row else None
 
 
 def queue_log(db: sqlite3.Connection, kind: str, **body) -> None:
     """Remember an entry for the trial log. A damaged log must never stop a kill from happening."""
+    body["queued_as"] = uuid.uuid4().hex  # so that a crash halfway cannot write it twice
     db.execute("INSERT INTO log_queue(kind, body) VALUES(?,?)", (kind, json.dumps(body)))
 
 
@@ -100,7 +102,9 @@ def flush_log(db: sqlite3.Connection) -> None:
         with writing(db):  # the trader and the daily job may both be here
             row = db.execute("SELECT * FROM log_queue ORDER BY id LIMIT 1").fetchone()
             if row:
-                ledger.append(row["kind"], **json.loads(row["body"]))
+                body = json.loads(row["body"])
+                if body.get("queued_as") not in {e.get("queued_as", "") for e in ledger.read()}:
+                    ledger.append(row["kind"], **body)
                 db.execute("DELETE FROM log_queue WHERE id=?", (row["id"],))
 
 

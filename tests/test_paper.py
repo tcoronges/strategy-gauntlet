@@ -6,6 +6,7 @@ import pytest
 from helpers import make_panel, open_account
 
 from gauntlet.config import DAY_MS, HOUR_MS, bar_ms
+from gauntlet.data.client import ApiError, Hyperliquid, RateBudget
 from gauntlet.paper import book as books
 from gauntlet.paper import broker, kill, live
 from gauntlet.paper import db as records
@@ -108,9 +109,9 @@ class FakeApi:
         contexts = [{"markPx": p, "oraclePx": p, "dayNtlVlm": 1e7} for p in self.prices.values()]
         return [{"name": c, "szDecimals": 3} for c in self.prices], contexts
 
-    def book(self, coin):
+    def book(self, coin, retries=2):
         if coin in self.broken:
-            raise OSError("HTTP 500")
+            raise ApiError("HTTP 500")
         t, p = int(time.time() * 1000) - (60_000 if self.stale else 0), self.prices[coin]
         return make_book([(p * 0.999, 1e5)], [(p * 1.001, 1e5)], t)
 
@@ -121,7 +122,7 @@ class FakeApi:
 @pytest.fixture
 def trader(monkeypatch):
     monkeypatch.setattr(time, "sleep", lambda s: None)
-    monkeypatch.setattr(Trader, "waits_for_funding", lambda self, position: False)
+    monkeypatch.setattr(Trader, "owes_funding", lambda self, position: False)
     t = Trader(records.connect(), FakeApi(("X", "Y", "Z")))
     open_account(t.db)
     t.look()
@@ -279,7 +280,7 @@ def test_incomplete_data_is_downloaded_again(trader, monkeypatch):
 def test_an_order_in_flight_when_the_account_is_stopped_is_dropped(trader):
     real = trader.api.book
 
-    def stop_meanwhile(coin):
+    def stop_meanwhile(coin, retries):
         other = records.connect()
         with records.writing(other):
             broker.stop(other, records.account(other, "s"), "finished", "done", NOW)
@@ -370,3 +371,106 @@ def test_a_change_is_all_or_nothing():
         db.execute("INSERT INTO log_queue(kind, body) VALUES('a','{}')")
         db.execute("INSERT INTO nowhere VALUES(1)")
     assert not db.execute("SELECT 1 FROM log_queue").fetchone()
+
+
+# --- a slow or failing venue ------------------------------------------------------------------------
+
+
+def test_failing_calls_do_not_hold_up_a_kill(trader, monkeypatch):
+    slept = []
+    monkeypatch.setattr(time, "sleep", slept.append)
+    monkeypatch.setattr("gauntlet.data.client.post_json", lambda *a: (_ for _ in ()).throw(TimeoutError()))
+    client = Hyperliquid(budget=RateBudget(limit=10**6), retries=2)
+    with pytest.raises(ApiError):
+        client.funding("X", 0, 1)
+    assert sum(slept) <= 5
+    decide(trader, {"X": 0.5})
+    trader.db.execute("UPDATE positions SET last_funding=0")
+    trader.db.commit()
+    monkeypatch.setattr(trader.api, "funding", client.funding)
+    trader.api.prices["X"] = 40.0
+    trader.round()
+    assert not held(trader)
+
+
+def test_funding_is_asked_for_at_a_calm_pace(trader, monkeypatch):
+    decide(trader, {"X": 0.5})
+    trader.db.execute("UPDATE positions SET last_funding=0")
+    trader.db.commit()
+    calls = []
+    monkeypatch.setattr(trader.api, "funding", lambda *a: calls.append(a) or [])
+    for _ in range(5):
+        trader.settle_funding()
+    assert len(calls) == 1
+
+
+def test_a_stopped_account_closes_at_the_estimated_funding_rate(trader, monkeypatch):
+    monkeypatch.undo()
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    decide(trader, {"X": 0.5})
+    hour = int(time.time() * 1000) // HOUR_MS * HOUR_MS
+    with trader.db:
+        trader.db.execute("UPDATE positions SET last_funding=?", (hour - 1,))
+        trader.db.execute("UPDATE accounts SET status='killed'")
+    trader.market.funding["X"] = 0.001
+    trader.mark()
+    trader.close_positions()
+    paid = trader.db.execute("SELECT t, amount FROM funding_paid").fetchall()
+    assert not held(trader) and [p["t"] for p in paid] == [hour]
+    assert paid[0]["amount"] == pytest.approx(-0.15, rel=0.01)
+
+
+def test_positions_kept_for_unknown_coins_leave_less_room_for_the_others(trader):
+    decide(trader, {"X": 0.5, "Y": 0.5})
+    bar = int(time.time() * 1000) - bar_ms()
+    trader.set_goals("s", bar, {"X": 0.5, "Z": 2.0}, unknown={"Y"})
+    weights = {g["coin"]: g["weight"] for g in trader.db.execute("SELECT * FROM goals")}
+    assert weights["X"] + weights["Z"] == pytest.approx(1.5, abs=0.01)
+
+
+def test_a_loss_over_several_days_off_is_not_a_day_loss(trader):
+    decide(trader, {"X": 0.5})
+    midnight = trader.market.t // DAY_MS * DAY_MS
+    with trader.db:
+        trader.db.execute("UPDATE accounts SET day=?", (midnight // DAY_MS - 3,))
+        trader.db.execute("DELETE FROM equity")
+        trader.db.execute("INSERT INTO equity VALUES('s',?,300,0,0)", (midnight - 2 * DAY_MS,))
+    set_price(trader, 70.0)
+    assert records.accounts(trader.db)[0]["status"] == traders.ACTIVE
+
+
+def test_a_refused_order_is_tried_once_per_round(trader):
+    decide(trader, {"X": 0.5})
+    trader.api.broken = {"X"}
+    set_price(trader, 40.0)
+    before = trader.db.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+    trader.round()
+    assert trader.db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == before + 1
+
+
+def test_a_held_coin_without_a_mark_price_can_still_be_closed(trader, monkeypatch):
+    decide(trader, {"X": 0.5})
+    contexts = trader.api.contexts
+
+    def no_mark(dex=""):
+        universe, rows = contexts()
+        rows[0]["markPx"] = None
+        return universe, rows
+
+    monkeypatch.setattr(trader.api, "contexts", no_mark)
+    with trader.db:
+        trader.db.execute("UPDATE accounts SET status='killed'")
+    trader.round()
+    assert not held(trader)
+
+
+def test_an_entry_already_in_the_log_is_not_written_again():
+    db = records.connect()
+    with db:
+        records.queue_log(db, "note", about="x")
+    row = tuple(db.execute("SELECT * FROM log_queue").fetchone())
+    records.flush_log(db)
+    with db:
+        db.execute("INSERT INTO log_queue VALUES(?,?,?)", row)  # as if the crash came before the commit
+    records.flush_log(db)
+    assert len(ledger.of_kind("note")) == 1

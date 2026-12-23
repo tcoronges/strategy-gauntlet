@@ -18,6 +18,8 @@ from gauntlet.paper import db as records
 from gauntlet.paper.trader import ACTIVE
 from gauntlet.research import strategies
 
+MINUTE_MS = 60_000
+
 
 def replay(account: sqlite3.Row, now: int) -> dict | None:
     """What the backtester would have made since the account opened."""
@@ -44,14 +46,16 @@ def replay(account: sqlite3.Row, now: int) -> dict | None:
 
 
 def actual(db: sqlite3.Connection, account: sqlite3.Row, now: int) -> dict:
-    name, end = account["strategy"], now // bar_ms() * bar_ms()
-    equity = records.equity_before(db, name, end + bar_ms() // 24) or account["bankroll"]  # as in the replay
-    orders = db.execute("SELECT * FROM orders WHERE strategy=?", (name,)).fetchall()
+    """The paper record up to the same bar close as the replay, before the orders which that bar led to."""
+    name, until = account["strategy"], now // bar_ms() * bar_ms() + 5 * MINUTE_MS
+    equity = records.equity_before(db, name, until) or account["bankroll"]
+    orders = db.execute("SELECT * FROM orders WHERE strategy=? AND t<?", (name, until)).fetchall()
     filled = [o for o in orders if o["filled_usd"]]
     traded = sum(o["filled_usd"] for o in filled)
-    trades = db.execute("SELECT COUNT(*) FROM trades WHERE strategy=?", (name,)).fetchone()[0]
+    trades = db.execute("SELECT COUNT(*) FROM trades WHERE strategy=? AND closed<?",
+                        (name, until)).fetchone()[0]
     funding = db.execute(
-        "SELECT COALESCE(SUM(amount),0) FROM funding_paid WHERE strategy=?", (name,)
+        "SELECT COALESCE(SUM(amount),0) FROM funding_paid WHERE strategy=? AND t<?", (name, until)
     ).fetchone()[0]
     return {
         "return": round(equity / account["bankroll"] - 1, 6),

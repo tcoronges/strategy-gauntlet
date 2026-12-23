@@ -1,7 +1,7 @@
 """The paper trader: frozen rules, live order books, no real money.
 
-Once a minute it settles funding, marks every account, enforces the kill rules and closes whatever
-has to be closed. When a 4-hour bar closes it asks each strategy for its targets and works the
+Once a minute it marks every account, enforces the kill rules, closes whatever has to be closed and
+settles funding. When a 4-hour bar closes it asks each strategy for its targets and works the
 resulting orders against fresh order books. All state is in SQLite, so it can stop and restart at any
 point. A failure in one step, account or coin never keeps the others from running.
 """
@@ -14,7 +14,7 @@ import traceback
 from contextlib import contextmanager
 
 from gauntlet.config import DAY_MS, HOUR_MS, bar_ms, settings
-from gauntlet.data.client import Hyperliquid, single_instance
+from gauntlet.data.client import ApiError, Hyperliquid, single_instance
 from gauntlet.data.panel import Panel
 from gauntlet.engine.sandbox import run_strategy
 from gauntlet.engine.simulate import clean_weights
@@ -31,7 +31,9 @@ REFRESH_SECONDS = 45       # longest stretch of downloading between two marks
 ORDER_SECONDS = 45         # longest stretch of trading between two marks
 EQUITY_SECONDS = 600
 SETTLE_SECONDS = 20        # let the venue publish a closed bar and its funding first
+FUNDING_SECONDS = 20       # longest stretch of asking for funding, and the pause before asking again
 FUNDING_WAIT_SECONDS = 300 # how long an order waits for a due funding settlement
+STRATEGY_SECONDS = 120     # a strategy that takes longer than this on one live decision has failed
 FROZEN_SECONDS = 300       # a feed in which no price has moved for this long is dead
 WEIGHT_TOLERANCE = 1e-9
 
@@ -48,7 +50,10 @@ class Trader:
         self.next_equity = 0.0
         self.refreshing: tuple[int, list[str]] = (0, [])  # bar, coins still to download
         self.errors: list[str] = []                       # what went wrong in this round
-        self.busy = False                                 # work is left that should not wait a minute
+        self.pause = 0.0                                  # seconds until the next round
+        self.asked: dict[str, float] = {}                 # when each coin's funding was last asked for
+        self.tried: set[tuple] = set()                    # orders tried in this round
+        self.failed: dict[str, int] = {}                  # the bar on which a strategy last crashed
 
     # --- once a minute -------------------------------------------------------------------------
 
@@ -81,8 +86,9 @@ class Trader:
         peak = max(account["peak"], equity)
         day_start = account["day_start_equity"]
         if account["day"] != today:
-            # The last equity before midnight, so a loss made while the machine was off counts too.
-            day_start = records.equity_before(self.db, name, today * DAY_MS) or equity
+            # Yesterday's last equity, so a loss made while the machine was off over midnight counts too.
+            midnight = today * DAY_MS
+            day_start = records.equity_before(self.db, name, midnight, midnight - DAY_MS) or equity
         self.db.execute(
             "UPDATE accounts SET peak=?, day=?, day_start_equity=? WHERE strategy=?",
             (peak, today, day_start, name),
@@ -142,7 +148,14 @@ class Trader:
             for p in records.positions(self.db, account["strategy"]):
                 if p["last_funding"] < hour:
                     due.setdefault(p["coin"], []).append(p)
-        for coin, held in due.items():
+        started = time.monotonic()
+        for coin, held in sorted(due.items(), key=lambda item: self.asked.get(item[0], -math.inf)):
+            if started - self.asked.get(coin, -math.inf) < FUNDING_SECONDS:
+                continue
+            if time.monotonic() - started > FUNDING_SECONDS:
+                self.soon()
+                return
+            self.asked[coin] = time.monotonic()
             with self.only("funding", coin):
                 rates = live.funding_records(self.api, coin, min(p["last_funding"] for p in held), now)
                 with records.writing(self.db):
@@ -151,6 +164,19 @@ class Trader:
                             if p["last_funding"] < t:
                                 oracle = self.market.oracle.get(coin, p["mark"])
                                 broker.pay_funding(self.db, p, t, rate, oracle)
+
+    def estimate_funding(self, position: sqlite3.Row) -> None:
+        """Pay what is due at the latest known rate, for an order that cannot wait for the official one."""
+        coin = position["coin"]
+        oracle = self.market.oracle.get(coin, position["mark"])
+        with records.writing(self.db):
+            for t in range((position["last_funding"] // HOUR_MS + 1) * HOUR_MS,
+                           int(time.time() * 1000) + 1, HOUR_MS):
+                broker.pay_funding(self.db, position, t, self.market.funding.get(coin, 0.0), oracle)
+
+    def soon(self, seconds: float = 1.0) -> None:
+        """Work is left that should not wait a whole minute."""
+        self.pause = min(self.pause, seconds)
 
     @contextmanager
     def only(self, step: str, about: str = ""):
@@ -181,7 +207,7 @@ class Trader:
         left = live.refresh_history(self.api, self.refreshing[1], time.monotonic() + REFRESH_SECONDS)
         self.refreshing = (bar, left)
         if left:
-            self.busy = True
+            self.soon()
             return
         try:
             panel = live.recent_panel(bar, self.market.live)
@@ -189,7 +215,11 @@ class Trader:
             self.refreshing = (0, [])  # download everything again
             raise
         self.look()
-        for account in waiting:
+        started = time.monotonic()
+        for account in sorted(waiting, key=lambda a: self.failed.get(a["strategy"]) == bar):
+            if time.monotonic() - started > REFRESH_SECONDS:  # a slow strategy must not delay the marks
+                self.soon()
+                return
             with self.only("decision", account["strategy"]):
                 self.decide_account(account, bar, panel)
 
@@ -200,8 +230,10 @@ class Trader:
                 self.stop(account, "the rules changed; a changed strategy needs a new name and record")
             return
         try:
-            weights = clean_weights(run_strategy(strategy.code, strategy.params, panel), panel)[-1]
+            weights = run_strategy(strategy.code, strategy.params, panel, STRATEGY_SECONDS)
+            weights = clean_weights(weights, panel)[-1]
         except Exception:
+            self.failed[account["strategy"]] = bar
             if self.is_late(bar + bar_ms()):  # tried for long enough; the next bar is a new chance
                 with records.writing(self.db):
                     self.log_decision(account["strategy"], bar, "failed", {})
@@ -230,8 +262,13 @@ class Trader:
             rows = self.db.execute("SELECT * FROM goals WHERE strategy=?", (name,)).fetchall()
             old = {g["coin"]: g for g in rows}
             held = {p["coin"]: p["units"] for p in records.positions(self.db, name)}
+            kept = sum(abs(units) * self.market.mark.get(coin, 0.0) for coin, units in held.items()
+                       if coin in unknown)
+            wanted = sum(abs(w) for coin, w in targets.items() if coin not in unknown)
+            room = max(settings()["engine"]["max_gross"] - kept / max(equity, 1e-9), 0.0)
+            scale = min(1.0, room / wanted) if wanted else 1.0
             for coin in sorted((set(targets) | set(old)) - unknown):
-                weight = targets.get(coin, 0.0)
+                weight = targets.get(coin, 0.0) * scale
                 before = old[coin]["weight"] if coin in old else 0.0
                 unfinished = coin in old and old[coin]["pending"]
                 if abs(weight - before) <= WEIGHT_TOLERANCE and not unfinished:
@@ -263,13 +300,18 @@ class Trader:
         """Try pending orders for a while; the rest waits until every account has been marked again."""
         deadline = time.monotonic() + ORDER_SECONDS
         # Whatever was tried longest ago comes first, so an order that keeps failing cannot starve others.
+        # Among the rest, accounts take turns.
         goals = self.db.execute(
             f"SELECT * FROM goals g WHERE pending=1 AND {which} ORDER BY (SELECT MAX(t) FROM orders o "
-            "WHERE o.strategy=g.strategy AND o.coin=g.coin), strategy, coin").fetchall()
+            "WHERE o.strategy=g.strategy AND o.coin=g.coin), "
+            "ROW_NUMBER() OVER (PARTITION BY strategy ORDER BY coin), strategy").fetchall()
         for goal in goals:
             if time.monotonic() > deadline:
-                self.busy = True
+                self.soon()
                 return
+            if tuple(goal) in self.tried:
+                continue
+            self.tried.add(tuple(goal))
             if goal["weight"] == 0 or not self.is_late(goal["decided"]):
                 with self.only("order", f"{goal['strategy']} {goal['coin']}"):
                     self.try_order(goal)
@@ -277,9 +319,11 @@ class Trader:
     def try_order(self, goal: sqlite3.Row) -> None:
         name, coin = goal["strategy"], goal["coin"]
         held = records.position(self.db, name, coin)
-        if held and self.waits_for_funding(held):
-            self.busy = True
-            return
+        if held and self.owes_funding(held):
+            if self.may_wait(name):
+                self.soon(10)
+                return
+            self.estimate_funding(held)
         delta = goal["target_units"] - (held["units"] if held else 0.0)
         price = self.market.mark.get(coin) or (held["mark"] if held else 0.0)
         wanted, closing = abs(delta) * price, goal["weight"] == 0
@@ -289,10 +333,10 @@ class Trader:
             return
         time.sleep(settings()["paper"]["order_delay_seconds"])
         try:
-            result = books.fill(self.api.book(coin), delta, self.market.decimals[coin],
+            result = books.fill(self.api.book(coin, retries=1), delta, self.market.decimals[coin],
                                 self.market.day_volume.get(coin, 0.0), closing)
-        except Exception as e:
-            result = books.Refusal(f"no usable order book: {type(e).__name__}")
+        except ApiError as e:
+            result = books.Refusal(f"no order book: {e}"[:200])
         with records.writing(self.db):
             now_wanted = self.db.execute(
                 "SELECT * FROM goals WHERE strategy=? AND coin=?", (name, coin)).fetchone()
@@ -317,11 +361,14 @@ class Trader:
             (name, goal["decided"], now, coin, side, wanted, *order),
         )
 
-    def waits_for_funding(self, position: sqlite3.Row) -> bool:
+    def owes_funding(self, position: sqlite3.Row) -> bool:
         """Whoever holds at the full hour pays that hour, so the settlement comes before the order."""
-        now = int(time.time() * 1000)
-        hour = now // HOUR_MS * HOUR_MS
-        return position["last_funding"] < hour and now - hour < FUNDING_WAIT_SECONDS * 1000
+        return position["last_funding"] < int(time.time() * 1000) // HOUR_MS * HOUR_MS
+
+    def may_wait(self, name: str) -> bool:
+        """Wait a few minutes for the official rate, unless the account has been stopped."""
+        into_the_hour = time.time() % 3600
+        return records.account(self.db, name)["status"] == ACTIVE and into_the_hour < FUNDING_WAIT_SECONDS
 
     def finish(self, strategy: str, coin: str) -> None:
         self.db.execute("UPDATE goals SET pending=0 WHERE strategy=? AND coin=?", (strategy, coin))
@@ -331,12 +378,16 @@ class Trader:
 
     def round(self) -> list[str]:
         """Do everything once. Closing comes before anything that can take long or go wrong."""
-        self.errors, self.busy = [], False
+        self.errors, self.pause, self.tried = [], MARK_SECONDS, set()
+        fresh = False
         with self.only("prices"):
             self.look()
+            fresh = True
         if self.market:
-            for step in (self.settle_funding, self.mark, self.close_positions, self.decide,
-                         self.close_positions, self.open_positions):
+            steps = [self.mark, self.close_positions, self.settle_funding]
+            if fresh:
+                steps += [self.decide, self.close_positions, self.open_positions]
+            for step in steps:
                 with self.only(step.__name__.replace("_", " ")):
                     step()
         with self.only("trial log"):
@@ -345,7 +396,7 @@ class Trader:
 
 
 def run() -> None:
-    trader = Trader(records.connect(), Hyperliquid())
+    trader = Trader(records.connect(), Hyperliquid(retries=2, timeout=8.0))
     while True:
         started = time.monotonic()
         errors = trader.round()
@@ -353,7 +404,7 @@ def run() -> None:
             beat("paper_error", "; ".join(errors)[:500], ok=False)
         else:
             beat("paper", f"{len(records.accounts(trader.db, ACTIVE))} active accounts")
-        time.sleep(1.0 if trader.busy else max(1.0, MARK_SECONDS - (time.monotonic() - started)))
+        time.sleep(max(1.0, trader.pause - (time.monotonic() - started)))
 
 
 if __name__ == "__main__":
