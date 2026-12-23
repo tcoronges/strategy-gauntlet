@@ -4,7 +4,7 @@ import re
 import time
 
 from gauntlet.config import DAY_MS, settings
-from gauntlet.engine.sandbox import StrategyError, UnsafeCode, check_code, run_strategy
+from gauntlet.engine.sandbox import UnsafeCode, check_code, run_strategy
 from gauntlet.engine.selfcheck import synthetic_panel
 from gauntlet.paper import accounts
 from gauntlet.research import claude_client, judge, ledger, prompts, strategies
@@ -68,7 +68,7 @@ def problem_with(code: str) -> str | None:
     try:
         check_code(code)
         run_strategy(code, strategies.read_params(code), synthetic_panel(0.0, bars=700, coins=30))
-    except (UnsafeCode, StrategyError, SyntaxError, ValueError) as e:
+    except Exception as e:  # anything at all that this code can cause is the code's problem
         return f"{type(e).__name__}: {e}"
     return None
 
@@ -109,24 +109,55 @@ def criticise(strategy: strategies.Strategy, budget: Budget) -> bool:
 
 
 def finish(strategy: strategies.Strategy, budget: Budget) -> str:
-    """From a passed development test to the end: critic, locked look, paper account."""
-    if criticise(strategy, budget) and judge.look_at_locked(strategy):
+    """From a passed development test to the end. Continues wherever an earlier run stopped."""
+    def label() -> str:
+        return judge.labels()[strategy.name]["label"]
+
+    trial = strategies.trial_id(strategy)
+    if not any(e["kind"] == "critic" and e["trial"] == trial for e in ledger.read()):
+        criticise(strategy, budget)
+    if label() == judge.IN_REVIEW:
+        judge.look_at_locked(strategy)
+    if label() == judge.PASSED_HISTORY:
         accounts.start(strategy.name)
-    return judge.labels()[strategy.name]["label"]
+    return label()
 
 
 def judge_idea(strategy: strategies.Strategy, budget: Budget) -> str:
     return finish(strategy, budget) if judge.test_development(strategy) else judge.REJECTED
 
 
-def waiting_for_critic(entries: list[dict]) -> list[str]:
-    """Ideas that passed development in an earlier run that was cut short before the critic."""
-    out = []
-    for name, verdict in judge.labels(entries).items():
-        kinds = {e["kind"] for e in entries if e.get("trial") == verdict["trial"]}
-        if verdict["label"] == judge.IN_REVIEW and "attack_result" in kinds and "critic" not in kinds:
-            out.append(name)
-    return out
+def unfinished() -> list[str]:
+    """Ideas that an earlier run left alive between two steps."""
+    judge.close_interrupted(ledger.read())
+    alive = (judge.IN_REVIEW, judge.PASSED_HISTORY)
+    return [name for name, verdict in judge.labels().items() if verdict["label"] in alive]
+
+
+def test_proposal(idea: dict, budget: Budget) -> tuple[str, str]:
+    """Take one proposed idea through everything. Returns its name and how it ended."""
+    name = clean_name(str(idea["name"]))
+    code = working_code(idea, budget)
+    if code is None:
+        return name, "unusable: the code could not be made to run"
+    if earlier := judge.already_tested(strategies.Strategy(name, code, ""), ledger.read()):
+        return name, f"unusable: the same rules as {earlier}"
+    return name, judge_idea(save(name, idea, code), budget)
+
+
+def search(count: int, budget: Budget, results: dict[str, str]) -> None:
+    for name in unfinished():
+        results[name] = finish(strategies.load(name), budget)
+    example = (strategies.FOLDER / "premium_snapback" / "strategy.py").read_text()
+    prompt = prompts.ideas(count, history_for_prompt(ledger.read()), example)
+    for idea in claude_client.ask(prompt, prompts.IDEAS, budget)["ideas"][:count]:
+        try:
+            name, result = test_proposal(idea, budget)
+        except ClaudeError:
+            raise
+        except Exception as e:  # one bad idea must not end the search
+            name, result = str(idea.get("name"))[:40], f"unusable: {type(e).__name__}: {e}"[:300]
+        results[name] = result
 
 
 def run(count: int | None = None) -> dict:
@@ -137,28 +168,13 @@ def run(count: int | None = None) -> dict:
     cfg = settings()["research"]
     budget = Budget(cfg["max_claude_calls_per_run"])
     ledger.append("ai_run_started", limit_calls=budget.calls_left)
-    results, note = {}, ""
+    results: dict[str, str] = {}
+    note = "stopped by an error"
     try:
-        for name in waiting_for_critic(entries):
-            results[name] = finish(strategies.load(name), budget)
-        example = (strategies.FOLDER / "premium_snapback" / "strategy.py").read_text()
-        prompt = prompts.ideas(count or cfg["ideas_per_run"], history_for_prompt(entries), example)
-        proposed = claude_client.ask(prompt, prompts.IDEAS, budget)["ideas"][: count or cfg["ideas_per_run"]]
-        for idea in proposed:
-            try:
-                name = clean_name(idea["name"])
-                code = working_code(idea, budget)
-            except UnsafeCode as e:
-                results[idea["name"][:40]] = f"unusable: {e}"
-                continue
-            if code is None:
-                results[name] = "unusable: the code could not be made to run"
-                continue
-            if earlier := judge.already_tested(strategies.Strategy(name, code, ""), ledger.read()):
-                results[name] = f"unusable: the same rules as {earlier}"
-                continue
-            results[name] = judge_idea(save(name, idea, code), budget)
+        search(count or cfg["ideas_per_run"], budget, results)
+        note = ""
     except ClaudeError as e:
         note = f"stopped early: {e}"
-    ledger.append("ai_run_finished", usage=budget.as_dict(), results=results, note=note)
+    finally:
+        ledger.append("ai_run_finished", usage=budget.as_dict(), results=results, note=note)
     return {"ran": True, "reason": note, "results": results, "usage": budget.as_dict()}

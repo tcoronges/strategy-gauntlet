@@ -157,8 +157,9 @@ def _look(strategy: Strategy) -> bool:
         raise Refused(f"{strategy.name} has not passed development history")
     if any({k: e[k] for k in _stamp()} != _stamp() for e in results):
         raise Refused("the engine or the thresholds changed since the development test")
-    if not any(e["kind"] == "critic" for e in mine):
-        raise Refused(f"{strategy.name} has not been through the critic")
+    critics = [e for e in mine if e["kind"] == "critic"]
+    if not critics or any(e["fatal"] for e in critics):
+        raise Refused(f"{strategy.name} has not survived the critic")
 
     sealed = ledger.of_kind("vault_sealed", entries)
     if not sealed or sealed[-1]["fingerprint"] != vault.fingerprint():
@@ -178,7 +179,8 @@ def _look(strategy: Strategy) -> bool:
             look,
         )
     except Exception as e:  # the look is spent either way
-        _verdict(strategy, REJECTED, f"locked slice: the test could not finish: {type(e).__name__}: {e}")
+        # Only the kind of error: its text could carry locked data out.
+        _verdict(strategy, REJECTED, f"locked slice: the test could not finish: {type(e).__name__}")
         return False
     ok = gates.passed(checks)
     ledger.append(
@@ -188,6 +190,27 @@ def _look(strategy: Strategy) -> bool:
     _verdict(strategy, PASSED_HISTORY if ok else REJECTED,
              "passed the locked slice" if ok else f"locked slice: {_failed_names(checks)}")
     return ok
+
+
+def close_interrupted(entries: list[dict]) -> None:
+    """Reject whatever was cut off halfway through a test. The attempt or the look is spent either way."""
+    for verdict in labels(entries).values():
+        mine = [e for e in entries if e.get("trial") == verdict["trial"]]
+        results = [e for e in mine if e["kind"] in ("development_result", "attack_result")]
+        if verdict["label"] != IN_REVIEW:
+            continue
+        if len(results) < 2:
+            reason = "the machine stopped in the middle of the development test"
+        elif not all(e["passed"] for e in results):
+            reason = "failed on development history"
+        elif any(e["kind"] == "critic" and e["fatal"] for e in mine):
+            reason = "the critic found a fatal flaw"
+        elif any(e["kind"] == "locked_look_opened" for e in mine):
+            reason = "locked slice: the machine stopped in the middle of the only look"
+        else:
+            continue
+        identity = {k: mine[0][k] for k in ("strategy", "trial", "code")}
+        ledger.append("verdict", **identity, **_stamp(), label=REJECTED, reason=reason)
 
 
 def labels(entries: list[dict] | None = None) -> dict[str, dict]:

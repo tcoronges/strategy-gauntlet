@@ -39,6 +39,8 @@ def _complete_lines(path: Path) -> list[str]:
 def read(path: Path | None = None) -> list[dict]:
     """All entries, after checking that none was changed or removed."""
     path = path or config.LEDGER
+    # The head is read first: an entry added in between makes the log longer than the head, never shorter.
+    head = _head(path).read_text().split() if _head(path).exists() else None
     entries, previous = [], GENESIS
     for number, line in enumerate(_complete_lines(path), 1):
         try:
@@ -49,8 +51,8 @@ def read(path: Path | None = None) -> list[dict]:
             raise Tampered(f"{path.name} line {number} does not match the hash chain")
         previous = entry["hash"]
         entries.append(entry)
-    if _head(path).exists():
-        count, last = _head(path).read_text().split()
+    if head:
+        count, last = head
         if len(entries) < int(count) or entries[int(count) - 1]["hash"] != last:
             raise Tampered(f"{path.name} is shorter than it was")
     return entries

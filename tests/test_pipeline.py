@@ -37,8 +37,9 @@ def claude(monkeypatch, tmp_path):
 def judged(monkeypatch, develops=True, locked=True):
     """Replace the slow tests by fixed outcomes that write the same log entries."""
     def development(s):
-        ledger.append("trial", strategy=s.name, trial=strategies.trial_id(s))
-        ledger.append("attack_result", strategy=s.name, trial=strategies.trial_id(s))
+        ledger.append("trial", **judge._identity(s))
+        for kind in ("development_result", "attack_result"):
+            ledger.append(kind, **judge._identity(s), passed=develops)
         if not develops:
             judge._verdict(s, judge.REJECTED, "weak")
         return develops
@@ -83,6 +84,33 @@ def test_an_idea_cut_short_is_finished_next_time(claude, monkeypatch):
     monkeypatch.setattr(pipeline, "reason_not_to_run", lambda entries: None)
     claude += [{"fatal": False, "argument": "x"}, {"ideas": []}]
     assert pipeline.run()["results"] == {"my_idea": judge.PASSED_HISTORY}
+
+
+def test_every_half_finished_idea_is_picked_up(claude, monkeypatch):
+    started = judged(monkeypatch)
+    steps = [("trial", {}), ("development_result", {"passed": True}), ("attack_result", {"passed": True}),
+             ("critic", {"fatal": False}), ("locked_look_opened", {})]
+    for count in range(1, 6):
+        s = pipeline.save(f"idea{count}", {**IDEA, "title": str(count)}, CODE.replace("0.1", f"0.{count}"))
+        for kind, body in steps[:count]:
+            ledger.append(kind, **judge._identity(s), **body)
+    claude += [{"fatal": False, "argument": "x"}, {"ideas": []}]
+    results = pipeline.run()["results"]
+    assert set(results) == set(started) == {"idea3", "idea4"}
+    labels = judge.labels()
+    assert [labels[f"idea{k}"]["label"] for k in (1, 2, 5)] == [judge.REJECTED] * 3
+    assert labels["idea5"]["reason"].startswith("locked slice")
+
+
+@pytest.mark.parametrize("params", ["[1]", "5", '{"a": "x"}', '{"a": [1]}', "{[]: 1}", "x"])
+def test_malformed_ideas_do_not_end_the_search(claude, monkeypatch, params):
+    judged(monkeypatch)
+    bad = {**IDEA, "code": CODE.replace('{"size": 0.1}', params)}
+    claude += [{"ideas": [bad, {**IDEA, "name": "fine"}]}, {"code": "import os"},
+               {"fatal": False, "argument": "x"}]
+    results = pipeline.run()["results"]
+    assert results["my_idea"].startswith("unusable") and results["fine"] == judge.PASSED_HISTORY
+    assert ledger.of_kind("ai_run_finished")[-1]["note"] == ""
 
 
 def test_runs_are_limited_paused_and_switched_off(claude, monkeypatch):
