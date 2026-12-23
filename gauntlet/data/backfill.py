@@ -74,10 +74,14 @@ def run(shard: tuple[int, int] = (0, 1)) -> None:
     api = Hyperliquid(reserve=RESERVE)
     sealed = is_sealed()
     universe, _ = api.contexts()
+    gone = {coin for (coin,) in db.execute("SELECT coin FROM coins WHERE delisted=1")}
     store.save_coins(db, universe)
     db.commit()
     update_benchmark(db, int(time.time() * 1000))
+    # A coin that was already delisted and fully downloaded last time has nothing new.
+    finished = {c for c in gone if all(store.get_progress(db, k, c) for k in (*BARS, "funding"))}
     coins = [u["name"] for i, u in enumerate(universe) if i % shard[1] == shard[0]]
+    coins = [c for c in coins if c not in finished]
     for bar in BARS:
         for coin in coins:
             update_candles(db, api, coin, bar, int(time.time() * 1000), sealed)
