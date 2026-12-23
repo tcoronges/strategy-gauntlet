@@ -102,3 +102,23 @@ def test_memory_does_not_carry_over_between_slices():
            "    return np.full(panel.shape, float(len(SEEN)))\n"
     panel = noisy_panel(bars=700)
     causality.check(code, {"a": 1}, panel, run_strategy(code, {"a": 1}, panel))
+
+
+@pytest.mark.parametrize("line", ["np.random = 1", "panel.shape = (1, 1)", "del np.abs", "p.x = 1"])
+def test_nothing_can_be_left_behind_on_shared_objects(line):
+    with pytest.raises(UnsafeCode):
+        check_code(f'PARAMS = {{"a": 1}}\ndef weights(panel, p):\n    {line}\n    return panel.close\n')
+
+
+def test_an_oversized_answer_is_refused():
+    code = 'PARAMS = {"n": 5000}\ndef weights(panel, p):\n    return np.zeros((len(panel.close), p["n"]))\n'
+    with pytest.raises(StrategyError, match="shape"):
+        run_strategy(code, {"n": 5000}, make_panel(np.ones((50, 3))))
+
+
+def test_a_huge_error_message_is_cut():
+    code = 'PARAMS = {"n": 1e7}\ndef weights(panel, p):\n    raise ValueError("x" * int(p["n"]))\n'
+    with pytest.raises(StrategyError) as error:
+        run_strategy(code, {"n": 1e7}, make_panel(np.ones((50, 3))))
+    assert len(str(error.value)) <= 500
+

@@ -24,7 +24,8 @@ from gauntlet.config import HOUR_MS, bar_ms
 from gauntlet.data.panel import Panel
 from gauntlet.engine import confine
 
-MEMORY_BYTES = 1_200_000_000
+MEMORY_BYTES = 900_000_000
+FILE_BYTES = 100_000_000
 CPU_SECONDS = 240
 
 SAFE_BUILTINS = {
@@ -96,6 +97,8 @@ def check_code(code: str) -> ast.Module:
             raise UnsafeCode(f"{where}: {type(node).__name__} is not allowed")
         if isinstance(node, ast.Attribute) and node.attr not in ALLOWED_ATTRIBUTES:
             raise UnsafeCode(f"{where}: attribute .{node.attr} is not allowed")
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+            raise UnsafeCode(f"{where}: attributes cannot be assigned")
         if isinstance(node, ast.Name) and node.id.startswith("_"):
             raise UnsafeCode(f"{where}: name {node.id} is not allowed")
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and "__" in node.value:
@@ -125,7 +128,12 @@ def read_params(code: str) -> dict[str, float]:
     """The PARAMS dict, read without running the code."""
     for node in ast.parse(code).body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PARAMS":
-            params = ast.literal_eval(node.value)
+            try:
+                params = ast.literal_eval(node.value)
+            except (ValueError, TypeError) as e:
+                raise UnsafeCode("PARAMS must be a plain dict") from e
+            if not isinstance(params, dict):
+                raise UnsafeCode("PARAMS must be a plain dict")
             if all(isinstance(k, str) and type(v) in (int, float) for k, v in params.items()):
                 return params
             raise UnsafeCode("PARAMS may only contain numbers")
@@ -147,8 +155,10 @@ def view_arrays(panel: Panel) -> dict:
 
 def _limit_resources() -> None:
     resource.setrlimit(resource.RLIMIT_CPU, (CPU_SECONDS, CPU_SECONDS))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_BYTES, FILE_BYTES))
     if sys.platform == "linux":  # macOS does not support an address-space limit
         resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
+        Path("/proc/self/oom_score_adj").write_text("1000")  # if memory runs out, this process goes first
 
 
 def column_order(code: str, coins: tuple[str, ...]) -> np.ndarray:
@@ -175,19 +185,24 @@ def run_ranges(
         (folder / "strategy.py").write_text(code)
         (folder / "job.txt").write_text(repr({"params": params, "ranges": ranges, "tail": tail}))
         prefix = confine.macos_prefix(folder) if sys.platform == "darwin" else []
-        try:
-            done = subprocess.run(
-                [*prefix, sys.executable, "-I", "-m", "gauntlet.engine.sandbox", str(folder)],
-                env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
-                cwd=folder, capture_output=True, text=True,
-                timeout=CPU_SECONDS * 2, preexec_fn=_limit_resources,
-            )
-        except subprocess.TimeoutExpired as e:
-            raise StrategyError("timed out") from e
+        with open(folder / "errors.txt", "wb") as errors:
+            try:
+                done = subprocess.run(
+                    [*prefix, sys.executable, "-I", "-m", "gauntlet.engine.sandbox", str(folder)],
+                    env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+                    cwd=folder, stdout=subprocess.DEVNULL, stderr=errors,
+                    timeout=CPU_SECONDS * 2, preexec_fn=_limit_resources,
+                )
+            except subprocess.TimeoutExpired as e:
+                raise StrategyError("timed out") from e
         if done.returncode != 0:
-            last = done.stderr.strip().splitlines()[-1:] or [f"exit code {done.returncode}"]
-            raise StrategyError(last[0][:500])
-        results = [np.load(folder / f"out{k}.npy") for k in range(len(ranges))]
+            raise StrategyError(_last_line(folder / "errors.txt") or f"exit code {done.returncode}")
+        results = []
+        for k, (start, stop) in enumerate(ranges):
+            file = folder / f"out{k}.npy"
+            if file.stat().st_size > min(tail, stop - start) * len(panel.coins) * 8 + 1000:
+                raise StrategyError("the result is larger than the panel")
+            results.append(np.load(file))
     out = []
     for weights, (start, stop) in zip(results, ranges, strict=True):
         expected = (min(tail, stop - start), len(panel.coins))
@@ -197,6 +212,13 @@ def run_ranges(
         restored[:, order] = weights
         out.append(restored)
     return out
+
+
+def _last_line(path: Path) -> str:
+    with open(path, "rb") as f:
+        f.seek(max(0, path.stat().st_size - 2000))
+        lines = f.read().decode(errors="replace").strip().splitlines()
+    return lines[-1][:500] if lines else ""
 
 
 def _child(folder: Path) -> None:
@@ -213,9 +235,10 @@ def _child(folder: Path) -> None:
         scope = {"__builtins__": SAFE_BUILTINS, "np": np, "math": math}
         exec(program, scope)
         view = View({name: a[start:stop] if a.ndim else a for name, a in arrays.items()})
+        expected = view.shape
         result = np.asarray(scope["weights"](view, dict(job["params"])), dtype=np.float64)
-        if result.shape != view.shape:
-            raise ValueError(f"weights have shape {result.shape}, expected {view.shape}")
+        if result.shape != expected:
+            raise ValueError(f"weights have shape {result.shape}, expected {expected}")
         np.save(folder / f"out{k}.npy", result[-job["tail"] :])
 
 

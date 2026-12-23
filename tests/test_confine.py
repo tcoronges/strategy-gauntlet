@@ -42,6 +42,21 @@ def test_nothing_outside_it_can_be_touched(tmp_path, escape):
     assert not outside.exists()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the system call filter is for Linux")
+@pytest.mark.parametrize("escape", [
+    "import socket; socket.socket(socket.AF_UNIX)",
+    "import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM)",
+    "import os; os.kill(os.getppid(), 0)",
+    "import os; os.chmod('x', 0o777)",
+    "import os; os.execv('/bin/true', ['true'])",
+    "import ctypes, os; r = ctypes.CDLL(None).ptrace(16, os.getppid(), 0, 0); r == 0 or os.listdir('/root')",
+])
+def test_linux_also_refuses_signals_sockets_and_programs(tmp_path, escape):
+    (tmp_path / "x").touch()
+    done = attempt(tmp_path, escape)
+    assert done.returncode != 0 and ("not permitted" in done.stderr or "denied" in done.stderr), done.stderr
+
+
 def test_the_known_escape_through_match_patterns_is_refused():
     code = """
 PARAMS = {"a": 1}
