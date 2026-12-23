@@ -5,6 +5,7 @@ All processes on a machine share one rate budget through a small locked file.
 
 import contextlib
 import fcntl
+import http.client
 import json
 import time
 import urllib.error
@@ -13,6 +14,8 @@ import urllib.request
 from gauntlet.config import VAR, settings
 
 RETRIES = 6
+NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException,
+                  json.JSONDecodeError)
 
 
 class ApiError(RuntimeError):
@@ -82,16 +85,16 @@ class Hyperliquid:
                 if e.code != 429 and e.code < 500:
                     break
                 time.sleep(0 if last else min(60, 5 * 2**attempt))
-            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
+            except NETWORK_ERRORS as e:
                 error = e
                 time.sleep(0 if last else min(30, 2**attempt))
         raise ApiError(f"{body.get('type')}: {error}")
 
-    def contexts(self, dex: str = "") -> tuple[list[dict], list[dict]]:
+    def contexts(self, dex: str = "", retries: int | None = None) -> tuple[list[dict], list[dict]]:
         body = {"type": "metaAndAssetCtxs"}
         if dex:
             body["dex"] = dex
-        meta, contexts = self.call(body, 20)
+        meta, contexts = self.call(body, 20, retries)
         return meta["universe"], contexts
 
     def candles(self, coin: str, interval: str, start: int, end: int) -> list[dict]:
@@ -100,11 +103,11 @@ class Hyperliquid:
         request = {"coin": coin, "interval": interval, "startTime": start, "endTime": end}
         return self.call({"type": "candleSnapshot", "req": request}, 20 + int(expected / 60) + 1)
 
-    def funding(self, coin: str, start: int, end: int) -> list[dict]:
+    def funding(self, coin: str, start: int, end: int, retries: int | None = None) -> list[dict]:
         """Up to 500 hourly funding records from `start`."""
         expected = min(500, (end - start) / 3_600_000 + 1)
         body = {"type": "fundingHistory", "coin": coin, "startTime": start, "endTime": end}
-        return self.call(body, 20 + int(expected / 20) + 1)
+        return self.call(body, 20 + int(expected / 20) + 1, retries)
 
     def book(self, coin: str, retries: int = 2) -> dict:
         return self.call({"type": "l2Book", "coin": coin}, 2, retries)

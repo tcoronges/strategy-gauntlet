@@ -1,10 +1,11 @@
 import gzip
+import http.client
 import json
 
 import pytest
 
 from gauntlet.config import HOUR_MS, day_ms
-from gauntlet.data import backfill, coverage, recorder, store
+from gauntlet.data import backfill, client, coverage, recorder, store
 from gauntlet.data.client import ApiError
 from gauntlet.data.recorder import HourlyLog, read_lines
 from gauntlet.report import status
@@ -119,9 +120,9 @@ def test_one_failing_download_does_not_stop_the_others():
 
 def test_a_failing_extra_venue_does_not_stop_the_main_one(tmp_path):
     class Api:
-        def contexts(self, dex):
+        def contexts(self, dex, retries=None):
             if dex:
-                raise ApiError("down")
+                raise TypeError("an empty answer")
             return [{"name": "BTC"}], [{"markPx": "1"}]
 
     assert "BTC" in recorder.record_contexts(Api(), HourlyLog(tmp_path))
@@ -134,7 +135,10 @@ def test_compression_survives_a_damaged_or_finished_copy(tmp_path):
     recorder.compress(plain)
     assert [r["t"] for r in read_lines(tmp_path)] == [1]
     plain.write_text('{"t": 2}\n')
-    packed.write_bytes(b"garbage")
+    broken = bytearray(gzip.compress(json.dumps(list(range(500))).encode()))
+    broken[20:60] = b"x" * 40
+    packed.write_bytes(broken)
+    assert list(read_lines(tmp_path)) == [{"t": 2}]
     recorder.compress(plain)
     assert [r["t"] for r in read_lines(tmp_path)] == [2] and list(tmp_path.glob("*.damaged"))
 
@@ -149,3 +153,12 @@ def test_a_disk_error_while_compressing_does_not_stop_recording(tmp_path, monkey
     monkeypatch.setattr(recorder, "compress", full)
     log.write({"t": NOON + HOUR_MS})
     assert len(list(read_lines(tmp_path))) == 2
+
+
+def test_an_answer_cut_short_is_an_api_error(monkeypatch):
+    def cut(*a):
+        raise http.client.IncompleteRead(b"[]", 498)
+
+    monkeypatch.setattr(client, "post_json", cut)
+    with pytest.raises(ApiError):
+        client.Hyperliquid(retries=1).candles("A", "4h", 0, HOUR_MS)

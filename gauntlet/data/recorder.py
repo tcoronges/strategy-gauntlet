@@ -13,12 +13,13 @@ import gzip
 import json
 import os
 import time
+import zlib
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
 from gauntlet.config import LIVE_DIR, settings
-from gauntlet.data.client import ApiError, Hyperliquid, single_instance
+from gauntlet.data.client import Hyperliquid, single_instance
 from gauntlet.report.status import beat
 
 CONTEXT_FIELDS = (
@@ -26,6 +27,7 @@ CONTEXT_FIELDS = (
 )
 MIN_SHARE = 0.5            # below this share of good answers the feed counts as broken
 MAX_BOOK_AGE_MS = 60_000
+DAMAGE = (OSError, EOFError, zlib.error)  # what a broken archive raises
 
 
 def compact_contexts(universe: list[dict], contexts: list[dict]) -> dict:
@@ -70,7 +72,7 @@ def compress(path: Path) -> None:
     if target.exists():
         try:
             before = gzip.decompress(target.read_bytes())
-        except (OSError, EOFError):
+        except DAMAGE:
             target.rename(path.with_suffix(".damaged"))
     # After a crash between the last two steps below, the compressed file already has these lines.
     text = before if before.endswith(lines) else before + lines
@@ -93,22 +95,22 @@ def read_lines(folder: Path) -> Iterator[dict]:
                 for line in f:
                     with contextlib.suppress(json.JSONDecodeError):
                         yield json.loads(line)
-        except (OSError, EOFError) as e:
+        except DAMAGE as e:
             print(f"{path.name} is damaged: {e}", flush=True)
 
 
 def record_contexts(api: Hyperliquid, log: HourlyLog) -> dict[str, list]:
     """Write one snapshot of every market; returns the coins of the main venue."""
-    def record(dex: str) -> dict[str, list]:
-        coins = compact_contexts(*api.contexts(dex))
+    def record(dex: str, retries: int | None = None) -> dict[str, list]:
+        coins = compact_contexts(*api.contexts(dex, retries))
         log.write({"t": int(time.time() * 1000), "dex": dex, "coins": coins})
         return coins
 
     main = record("")
     for dex in settings()["recorder"]["extra_dexes"]:
         try:
-            record(dex)
-        except ApiError as e:  # an extra must not keep the main venue from being recorded
+            record(dex, retries=1)
+        except Exception as e:  # an extra must not keep the main venue from being recorded
             print(f"recorder: no contexts for {dex}: {e}", flush=True)
     return main
 
