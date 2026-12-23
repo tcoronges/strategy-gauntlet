@@ -1,0 +1,80 @@
+"""The short weekly summary in plain language. Written by rules, not by AI.
+
+    python -m gauntlet.report.weekly
+"""
+
+import time
+from pathlib import Path
+
+from gauntlet.config import DAY_MS, REPORTS_DIR, iso
+from gauntlet.report import summary
+
+
+def percent(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:+.1%}"
+
+
+def tested_line(s: dict) -> str:
+    d = s["development"]
+    line = f"- **{s['title']}**: {s['label']}."
+    if d:
+        line += f" On history it returned {percent(d['total_return'])} against the S&P 500's "
+        line += f"{percent(d['sp500_return'])}, with a worst drop of {d['max_drawdown']:.0%}."
+    if s["reason"] and s["label"] == "rejected":
+        line += f" Why: {s['reason'][:400]}."
+    return line
+
+
+def account_lines(a: dict) -> list[str]:
+    f = a["forward"]
+    name = f"**{a['strategy']}**" + ("" if a["is_strategy"] else " (a check of the plumbing, not a strategy)")
+    if a["status"] != "active":
+        return [f"- {name}: stopped. {a['reason']}."]
+    if not f:
+        return [f"- {name}: started {iso(a['started'])[:10]}, too early to show a result. "
+                f"Equity ${a['equity']:.2f} of ${a['bankroll']:.0f}."]
+    line = f"- {name}: {percent(f['total_return'])} in {f['days']} days; the S&P 500 made "
+    line += f"{percent(f['sp500_return'])}. {f['round_trips']} finished trades."
+    if a["is_strategy"]:
+        needed = f["days_needed"]
+        line += f" It needs about {needed} days before the result means anything." if needed else ""
+    return [line]
+
+
+def text(data: dict) -> str:
+    week_ago = data["t"] - 7 * DAY_MS
+    new = [s for s in data["strategies"] if s["tested"] > week_ago]
+    broken = [h for h in data["health"] if not h["ok"]]
+    out = [f"# Week to {iso(data['t'])[:10]}", ""]
+    if broken:
+        out += ["## Something is broken", "", *(f"- {h['name']}: {h['detail']}" for h in broken), ""]
+    out += ["## Tried this week", ""]
+    out += [tested_line(s) for s in new] or ["Nothing was tested."]
+    if (run := data["last_search"]) and run["t"] > week_ago:
+        out += [f"- {name}: {result}" for name, result in run["results"].items() if "unusable" in result]
+        out += [f"- The idea search {run['note']}."] if run["note"] else []
+    out += ["", "## Paper trading", ""]
+    out += [line for a in data["accounts"] for line in account_lines(a)] or ["Nothing is paper trading."]
+    ready = [s["title"] for s in data["strategies"] if s["label"] == "ready for a small real-money test"]
+    out += ["", "## The score so far", ""]
+    out += [f"{data['attempts']} attempts counted, {data['tested_here']} of them tested by this machine; "
+            f"{data['survivors']} still alive. Each new attempt has to clear a higher bar."]
+    out += [f"Ready for a small real-money test: {', '.join(ready)}." if ready
+            else "Nothing is ready for real money."]
+    return "\n".join(out) + "\n"
+
+
+def write() -> Path:
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = REPORTS_DIR / f"{time.strftime('%Y-%m-%d', time.gmtime())}.md"
+    path.write_text(text(summary.collect()))
+    return path
+
+
+def latest() -> dict | None:
+    files = sorted(REPORTS_DIR.glob("*.md"))
+    return {"name": files[-1].stem, "text": files[-1].read_text()} if files else None
+
+
+if __name__ == "__main__":
+    print(write().read_text())

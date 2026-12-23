@@ -63,4 +63,5 @@ max_paper_heartbeat_age_seconds = 600
 max_candle_age_hours = 30
 max_benchmark_age_days = 5
 max_backup_age_hours = 30
+max_weekly_age_days = 9
 min_free_disk_gb = 5
