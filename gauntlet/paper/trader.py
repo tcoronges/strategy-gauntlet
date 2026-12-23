@@ -6,12 +6,15 @@ resulting orders against fresh order books. All state is in SQLite, so it can st
 point. A failure in one step, account or coin never keeps the others from running.
 """
 
+import contextlib
 import json
 import math
 import sqlite3
 import time
 import traceback
 from contextlib import contextmanager
+
+import numpy as np
 
 from gauntlet.config import DAY_MS, HOUR_MS, bar_ms, settings
 from gauntlet.data.client import ApiError, Hyperliquid, single_instance
@@ -122,9 +125,7 @@ class Trader:
                 penalty = 0.99 if p["units"] > 0 else 1.01
                 fill = books.Fill(-p["units"], p["mark"] * penalty, p["mark"], 0)
                 broker.apply_fill(self.db, strategy, p["coin"], fill, self.market.t)
-                self.db.execute(
-                    "UPDATE goals SET weight=0, pending=0 WHERE strategy=? AND coin=?", (strategy, p["coin"])
-                )
+                self.db.execute("DELETE FROM goals WHERE strategy=? AND coin=?", (strategy, p["coin"]))
 
     def stop(self, account: sqlite3.Row, reason: str) -> None:
         """Kill a strategy for good: no new orders, and every position is closed."""
@@ -155,23 +156,31 @@ class Trader:
             if time.monotonic() - started > FUNDING_SECONDS:
                 self.soon()
                 return
-            self.asked[coin] = time.monotonic()
             with self.only("funding", coin):
-                rates = live.funding_records(self.api, coin, min(p["last_funding"] for p in held), now)
-                with records.writing(self.db):
-                    for t, rate in rates:
-                        for p in held:
-                            if p["last_funding"] < t:
-                                oracle = self.market.oracle.get(coin, p["mark"])
-                                broker.pay_funding(self.db, p, t, rate, oracle)
+                self.pay_official(coin, held)
+
+    def pay_official(self, coin: str, held: list[sqlite3.Row], retries: int | None = None) -> None:
+        """Pay the rates that the venue has published."""
+        self.asked[coin] = time.monotonic()
+        since, now = min(p["last_funding"] for p in held), int(time.time() * 1000)
+        rates = live.funding_records(self.api, coin, since, now, retries)
+        with records.writing(self.db):
+            for t, rate in rates:
+                for p in held:
+                    if p["last_funding"] < t:
+                        oracle = self.market.oracle.get(coin, p["mark"])
+                        broker.pay_funding(self.db, p, t, rate, oracle)
 
     def estimate_funding(self, position: sqlite3.Row) -> None:
-        """Pay what is due at the latest known rate, for an order that cannot wait for the official one."""
-        coin = position["coin"]
+        """Pay everything due now, for an order that cannot wait for the last official rate."""
+        name, coin, now = position["strategy"], position["coin"], int(time.time() * 1000)
+        if now - position["last_funding"] > 2 * HOUR_MS:  # after a pause most rates are known: ask once
+            with contextlib.suppress(ApiError):
+                self.pay_official(coin, [position], retries=1)
+            position = records.position(self.db, name, coin)
         oracle = self.market.oracle.get(coin, position["mark"])
         with records.writing(self.db):
-            for t in range((position["last_funding"] // HOUR_MS + 1) * HOUR_MS,
-                           int(time.time() * 1000) + 1, HOUR_MS):
+            for t in range((position["last_funding"] // HOUR_MS + 1) * HOUR_MS, now + 1, HOUR_MS):
                 broker.pay_funding(self.db, position, t, self.market.funding.get(coin, 0.0), oracle)
 
     def soon(self, seconds: float = 1.0) -> None:
@@ -239,8 +248,10 @@ class Trader:
                     self.log_decision(account["strategy"], bar, "failed", {})
             raise
         targets = {c: float(w) for c, w in zip(panel.coins, weights, strict=True) if w}
-        # A bar we failed to download is no reason to sell. A coin that is really gone is delisted.
-        unknown = {c for c, close in zip(panel.coins, panel.close[-1], strict=True) if math.isnan(close)}
+        # A bar or funding record we failed to download is no reason to sell. A coin that is really gone
+        # is delisted.
+        missing = np.isnan(panel.close[-1]) | np.isnan(panel.premium[-1])
+        unknown = {c for c, gone in zip(panel.coins, missing, strict=True) if gone}
         self.set_goals(account["strategy"], bar, targets, unknown)
 
     def is_late(self, since: int) -> bool:
@@ -273,7 +284,7 @@ class Trader:
                 unfinished = coin in old and old[coin]["pending"]
                 if abs(weight - before) <= WEIGHT_TOLERANCE and not unfinished:
                     continue
-                if coin not in self.market.mark:
+                if coin not in self.market.live:
                     continue
                 units = weight * equity / self.market.mark[coin]
                 if late:

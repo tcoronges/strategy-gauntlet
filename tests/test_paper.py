@@ -1,5 +1,6 @@
 import sqlite3
 import time
+import types
 
 import numpy as np
 import pytest
@@ -115,7 +116,7 @@ class FakeApi:
         t, p = int(time.time() * 1000) - (60_000 if self.stale else 0), self.prices[coin]
         return make_book([(p * 0.999, 1e5)], [(p * 1.001, 1e5)], t)
 
-    def funding(self, coin, start, end):
+    def funding(self, coin, start, end, retries=None):
         return []
 
 
@@ -474,3 +475,61 @@ def test_an_entry_already_in_the_log_is_not_written_again():
         db.execute("INSERT INTO log_queue VALUES(?,?,?)", row)  # as if the crash came before the commit
     records.flush_log(db)
     assert len(ledger.of_kind("note")) == 1
+
+
+def delist(trader, coin):
+    before = trader.api.contexts
+    trader.api.contexts = lambda dex="": (
+        [{**u, "isDelisted": u["name"] == coin} for u in before()[0]], before()[1])
+
+
+def test_a_killed_account_does_not_buy_back_a_delisted_coin(trader):
+    decide(trader, {"X": 0.3, "Y": 0.3})
+    delist(trader, "X")
+    trader.look()
+    trader.mark()
+    assert set(held(trader)) == {"Y"}
+    trader.api.prices["Y"] = 1.0
+    for _ in range(3):
+        trader.round()
+    assert records.account(trader.db, "s")["status"] == traders.KILLED and not held(trader)
+    assert not trader.db.execute("SELECT * FROM goals").fetchall()
+
+
+def test_no_order_is_sent_for_a_delisted_coin(trader):
+    delist(trader, "X")
+    trader.look()
+    decide(trader, {"X": 0.3, "Y": 0.3})
+    assert set(held(trader)) == {"Y"}
+
+
+def test_a_late_funding_record_is_no_reason_to_sell(trader, monkeypatch):
+    decide(trader, {"X": 0.3})
+    rows = np.full((1, 1), 100.0)
+    late = types.SimpleNamespace(coins=("X",), close=rows, premium=np.full((1, 1), np.nan))
+    rules = types.SimpleNamespace(code="", params={}, fingerprint=records.account(trader.db, "s")["code"])
+    monkeypatch.setattr(traders.strategies, "load", lambda name: rules)
+    monkeypatch.setattr(traders, "run_strategy", lambda *a: np.zeros((1, 1)))
+    monkeypatch.setattr(traders, "clean_weights", lambda w, panel: w)
+    bar = trader.last_closed_bar() + bar_ms()
+    trader.decide_account(records.account(trader.db, "s"), bar, late)
+    trader.close_positions()
+    assert set(held(trader)) == {"X"}
+
+
+def test_after_a_pause_a_killed_account_pays_the_real_rates(trader):
+    now = int(time.time() * 1000)
+    open_account(trader.db, "k")
+    with records.writing(trader.db):
+        broker.apply_fill(trader.db, "k", "X", books.Fill(3.0, 100, 100, 0), now - 10 * HOUR_MS)
+
+    def published(coin, start, end, retries=None):
+        hours = range(-(-start // HOUR_MS) * HOUR_MS, end - HOUR_MS, HOUR_MS)
+        return [{"time": t, "fundingRate": "0.002"} for t in hours]
+
+    trader.api.funding = published
+    trader.look()
+    trader.estimate_funding(records.position(trader.db, "k", "X"))
+    paid = trader.db.execute("SELECT rate FROM funding_paid ORDER BY t").fetchall()
+    assert len(paid) >= 9 and sum(r["rate"] == 0.002 for r in paid) >= len(paid) - 2
+    assert records.position(trader.db, "k", "X")["last_funding"] == now // HOUR_MS * HOUR_MS

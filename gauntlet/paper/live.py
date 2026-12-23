@@ -3,6 +3,8 @@
 import time
 from dataclasses import dataclass
 
+import numpy as np
+
 from gauntlet import config
 from gauntlet.config import HOUR_MS, bar_ms, settings
 from gauntlet.data import panel as panels
@@ -74,12 +76,15 @@ def recent_panel(last_bar: int, live_coins: list[str]) -> panels.Panel:
     end = last_bar + bar_ms()
     panel = panels.build([config.MARKET_DB], end - lookback * bar_ms(), end)
     known = [c for c in live_coins if c in panel.coins]
-    ready = sum(bool(panel.close[-1, panel.coins.index(c)] > 0) for c in known)
+    complete = np.isfinite(panel.close[-1]) & np.isfinite(panel.premium[-1])
+    ready = sum(bool(complete[panel.coins.index(c)]) for c in known)
     if ready < MIN_COVERAGE * len(live_coins):
         raise IncompleteData(f"only {ready} of {len(live_coins)} coins have data for the last bar")
     return panel
 
 
-def funding_records(api: Hyperliquid, coin: str, since: int, now: int) -> list[tuple[int, float]]:
-    rows = api.funding(coin, since + 1, now)
+def funding_records(
+    api: Hyperliquid, coin: str, since: int, now: int, retries: int | None = None
+) -> list[tuple[int, float]]:
+    rows = api.funding(coin, since + 1, now, retries)
     return [(round(r["time"] / HOUR_MS) * HOUR_MS, float(r["fundingRate"])) for r in rows]
