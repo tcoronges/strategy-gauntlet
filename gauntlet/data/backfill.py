@@ -10,7 +10,7 @@ import time
 
 from gauntlet.config import HOUR_MS, day_ms, locked_range, settings
 from gauntlet.data import store
-from gauntlet.data.client import Hyperliquid, post_json
+from gauntlet.data.client import ApiError, Hyperliquid, post_json
 from gauntlet.data.vault import is_sealed
 
 BARS = {"4h": 4 * HOUR_MS, "1h": HOUR_MS, "1d": 24 * HOUR_MS}
@@ -64,6 +64,16 @@ def update_benchmark(db: sqlite3.Connection, now: int) -> None:
     db.commit()
 
 
+def each(coins: list[str], update, failed: list[str], about: str) -> None:
+    """One coin that cannot be downloaded must not keep the others from being updated."""
+    for coin in coins:
+        try:
+            update(coin, int(time.time() * 1000))
+        except ApiError as e:
+            failed.append(f"{coin} {about}: {e}")
+    print(f"{about} up to date for {len(coins)} coins, failures so far: {len(failed)}", flush=True)
+
+
 def run(shard: tuple[int, int] = (0, 1)) -> None:
     db = store.connect()
     api = Hyperliquid(reserve=RESERVE)
@@ -76,13 +86,12 @@ def run(shard: tuple[int, int] = (0, 1)) -> None:
     finished = {c for c in gone if all(store.get_progress(db, k, c) for k in (*BARS, "funding"))}
     coins = [u["name"] for i, u in enumerate(universe) if i % shard[1] == shard[0]]
     coins = [c for c in coins if c not in finished]
+    failed: list[str] = []
     for bar in BARS:
-        for coin in coins:
-            update_candles(db, api, coin, bar, int(time.time() * 1000))
-        print(f"{bar} candles up to date for {len(coins)} coins", flush=True)
-    for i, coin in enumerate(coins, 1):
-        update_funding(db, api, coin, int(time.time() * 1000))
-        print(f"funding {i}/{len(coins)} {coin}", flush=True)
+        each(coins, lambda c, now, bar=bar: update_candles(db, api, c, bar, now), failed, f"{bar} candles")
+    each(coins, lambda c, now: update_funding(db, api, c, now), failed, "funding")
+    if failed:
+        raise ApiError(f"{len(failed)} downloads failed, such as {failed[0]}")
     print("backfill complete", flush=True)
 
 

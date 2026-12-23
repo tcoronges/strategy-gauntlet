@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from gauntlet.config import LIVE_DIR, settings
-from gauntlet.data.client import Hyperliquid, single_instance
+from gauntlet.data.client import ApiError, Hyperliquid, single_instance
 from gauntlet.report.status import beat
 
 CONTEXT_FIELDS = (
@@ -40,7 +40,7 @@ class HourlyLog:
     """Append lines to the current hour's file and compress finished hours."""
 
     def __init__(self, folder: Path):
-        self.folder = folder
+        self.folder, self.torn = folder, False
         folder.mkdir(parents=True, exist_ok=True)
         for path in folder.glob("*.jsonl"):  # a crash can leave half a line; keep it apart from the next
             if not path.read_bytes().endswith(b"\n"):
@@ -49,18 +49,31 @@ class HourlyLog:
 
     def write(self, record: dict) -> None:
         hour = datetime.fromtimestamp(record["t"] / 1000, UTC).strftime("%Y-%m-%dT%H")
+        line = json.dumps(record, separators=(",", ":")) + "\n"
+        start, self.torn = "\n" if self.torn else "", True  # a full disk can cut a line short
         with open(self.folder / f"{hour}.jsonl", "a") as f:
-            f.write(json.dumps(record, separators=(",", ":")) + "\n")
+            f.write(start + line)
+        self.torn = False
         for path in self.folder.glob("*.jsonl"):
             if path.stem < hour:
-                compress(path)
+                try:
+                    compress(path)
+                except OSError as e:  # the lines are safe in the plain file; try again next time
+                    print(f"could not compress {path.name}: {e}", flush=True)
 
 
 def compress(path: Path) -> None:
     """Replace a finished file by a compressed copy, which is checked before the original goes."""
     target, partial = path.with_suffix(".jsonl.gz"), path.with_suffix(".partial")
     # If the clock was set back, this hour already has a compressed file: keep it and add to it.
-    text = (gzip.decompress(target.read_bytes()) if target.exists() else b"") + path.read_bytes()
+    lines, before = path.read_bytes(), b""
+    if target.exists():
+        try:
+            before = gzip.decompress(target.read_bytes())
+        except (OSError, EOFError):
+            target.rename(path.with_suffix(".damaged"))
+    # After a crash between the last two steps below, the compressed file already has these lines.
+    text = before if before.endswith(lines) else before + lines
     with open(partial, "wb") as f:
         f.write(gzip.compress(text))
         f.flush()
@@ -75,21 +88,28 @@ def read_lines(folder: Path) -> Iterator[dict]:
     """Every record in a folder, oldest file first, without lines that were cut short."""
     for path in sorted(folder.glob("*.jsonl*")):
         opener = gzip.open if path.suffix == ".gz" else open
-        with opener(path, "rt") as f:
-            for line in f:
-                with contextlib.suppress(json.JSONDecodeError):
-                    yield json.loads(line)
+        try:
+            with opener(path, "rt") as f:
+                for line in f:
+                    with contextlib.suppress(json.JSONDecodeError):
+                        yield json.loads(line)
+        except (OSError, EOFError) as e:
+            print(f"{path.name} is damaged: {e}", flush=True)
 
 
 def record_contexts(api: Hyperliquid, log: HourlyLog) -> dict[str, list]:
     """Write one snapshot of every market; returns the coins of the main venue."""
-    main: dict[str, list] = {}
-    for dex in ["", *settings()["recorder"]["extra_dexes"]]:
-        universe, contexts = api.contexts(dex)
-        coins = compact_contexts(universe, contexts)
+    def record(dex: str) -> dict[str, list]:
+        coins = compact_contexts(*api.contexts(dex))
         log.write({"t": int(time.time() * 1000), "dex": dex, "coins": coins})
-        if not dex:
-            main = coins
+        return coins
+
+    main = record("")
+    for dex in settings()["recorder"]["extra_dexes"]:
+        try:
+            record(dex)
+        except ApiError as e:  # an extra must not keep the main venue from being recorded
+            print(f"recorder: no contexts for {dex}: {e}", flush=True)
     return main
 
 

@@ -5,6 +5,7 @@ import pytest
 
 from gauntlet.config import HOUR_MS, day_ms
 from gauntlet.data import backfill, coverage, recorder, store
+from gauntlet.data.client import ApiError
 from gauntlet.data.recorder import HourlyLog, read_lines
 from gauntlet.report import status
 
@@ -85,3 +86,66 @@ def test_holes_and_missing_coins_are_reported():
     assert "most in B" in coverage.problems(db, 0, end)[0]
     db.execute("INSERT INTO coins VALUES('C',0,3,2)")
     assert sum("never downloaded" in p for p in coverage.problems(db, 0, end)) == 2
+
+
+def test_btc_and_eth_must_be_nearly_complete():
+    db, end = store.connect(), NOON // (4 * HOUR_MS) * 4 * HOUR_MS
+    for coin in ("BTC", *(f"C{i}" for i in range(20))):
+        db.execute("INSERT INTO coins VALUES(?,0,3,2)", (coin,))
+        for k in range(1, 101):
+            db.execute("INSERT INTO candles VALUES(?,'4h',?,1,1,1,1,1,1)", (coin, end - 4 * k * HOUR_MS))
+            db.execute("INSERT INTO funding VALUES(?,?,0,0)", (coin, end - k * HOUR_MS))
+        for kind in ("4h", "funding"):
+            store.set_progress(db, kind, coin, end)
+    for coin in ("BTC", "C1"):
+        db.execute("DELETE FROM funding WHERE coin=? AND t IN (?,?)",
+                   (coin, end - 50 * HOUR_MS, end - 60 * HOUR_MS))
+    assert coverage.problems(db, 0, end) == ["funding: BTC misses 2 of 100 rows"]
+    db.execute("DELETE FROM funding WHERE coin='BTC' AND t>?", (end - 40 * HOUR_MS,))
+    assert "funding: BTC is not up to date" in coverage.problems(db, 0, end)
+
+
+def test_one_failing_download_does_not_stop_the_others():
+    done, failed = [], []
+
+    def update(coin, now):
+        if coin == "B":
+            raise ApiError("no answer")
+        done.append(coin)
+
+    backfill.each(["A", "B", "C"], update, failed, "funding")
+    assert done == ["A", "C"] and failed == ["B funding: no answer"]
+
+
+def test_a_failing_extra_venue_does_not_stop_the_main_one(tmp_path):
+    class Api:
+        def contexts(self, dex):
+            if dex:
+                raise ApiError("down")
+            return [{"name": "BTC"}], [{"markPx": "1"}]
+
+    assert "BTC" in recorder.record_contexts(Api(), HourlyLog(tmp_path))
+
+
+def test_compression_survives_a_damaged_or_finished_copy(tmp_path):
+    plain, packed = tmp_path / "2027-01-01T12.jsonl", tmp_path / "2027-01-01T12.jsonl.gz"
+    plain.write_text('{"t": 1}\n')
+    packed.write_bytes(gzip.compress(b'{"t": 1}\n'))  # the crash came just before the original was removed
+    recorder.compress(plain)
+    assert [r["t"] for r in read_lines(tmp_path)] == [1]
+    plain.write_text('{"t": 2}\n')
+    packed.write_bytes(b"garbage")
+    recorder.compress(plain)
+    assert [r["t"] for r in read_lines(tmp_path)] == [2] and list(tmp_path.glob("*.damaged"))
+
+
+def test_a_disk_error_while_compressing_does_not_stop_recording(tmp_path, monkeypatch):
+    log = HourlyLog(tmp_path)
+    log.write({"t": NOON})
+
+    def full(path):
+        raise OSError("no space")
+
+    monkeypatch.setattr(recorder, "compress", full)
+    log.write({"t": NOON + HOUR_MS})
+    assert len(list(read_lines(tmp_path))) == 2

@@ -9,6 +9,8 @@ from gauntlet.config import HOUR_MS, bar_ms, day_ms, settings
 from gauntlet.data import store
 
 MAX_MISSING = 0.01      # share of rows that may be missing between a coin's first and last
+MAX_MISSING_PER_COIN = 0.05
+ESSENTIAL = ("BTC", "ETH")   # every strategy depends on these two
 MIN_FRESH = 0.9         # share of live coins that must reach the end of the period
 SOURCES = {"4h candles": ("candles", "bar='4h' AND", bar_ms()), "funding": ("funding", "", HOUR_MS)}
 
@@ -32,6 +34,12 @@ def problems(db: sqlite3.Connection, start: int, end: int) -> list[str]:
         if missing > MAX_MISSING * expected:
             worst = sorted(found, key=lambda c: -found[c][1])[:5]
             out.append(f"{name}: {missing} of {expected} rows missing, most in {', '.join(worst)}")
+        for coin, (rows, gone, last) in sorted(found.items()):
+            strict = coin in ESSENTIAL
+            if gone > (MAX_MISSING if strict else MAX_MISSING_PER_COIN) * rows:
+                out.append(f"{name}: {coin} misses {gone} of {rows} rows")
+            if strict and last < end - 2 * step:
+                out.append(f"{name}: {coin} is not up to date")
         fresh = {c for c in live if c in found and found[c][2] >= end - 2 * step}
         if len(fresh) < MIN_FRESH * len(live):
             out.append(f"{name}: only {len(fresh)} of {len(live)} live coins reach the end")
