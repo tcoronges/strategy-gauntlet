@@ -53,7 +53,7 @@ model = "opus"
 pause_after_failures = 30         # ideas in a row without a survivor
 
 [dashboard]
-host = "127.0.0.1"           # private Tailscale address, not reachable from the internet
+host = "127.0.0.1"                # the mini overrides this with GAUNTLET_DASHBOARD_HOST
 port = 8787
 
 [health]

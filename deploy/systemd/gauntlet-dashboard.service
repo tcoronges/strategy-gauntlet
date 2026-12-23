@@ -5,6 +5,7 @@ StartLimitIntervalSec=0
 
 [Service]
 WorkingDirectory=%h/strategy-gauntlet
+EnvironmentFile=-%h/.config/gauntlet/env
 ExecStart=%h/strategy-gauntlet/.venv/bin/python -m gauntlet.report.dashboard
 Restart=always
 RestartSec=10
