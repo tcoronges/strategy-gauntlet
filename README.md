@@ -9,19 +9,21 @@ passed" is a fine answer, a weak strategy dressed up as a winner is not.**
 
 ## Results so far
 
-**Nothing has passed.** One idea has been judged and it was rejected. No strategy is being paper traded.
+**Nothing has passed.** Two ideas have been judged and both were rejected. No strategy is being paper traded.
 
 | Idea | Verdict | Why |
 |---|---|---|
 | [Premium snapback](strategies/premium_snapback/RULES.md): bet that a perp far from its spot price returns | Rejected on development history, 23 December 2026 | Made 5.7% in 596 days while the S&P 500 made 20.5%, with a worst drawdown of 49% (limit 20%). Loses 29% without its best coin and 35% at double cost |
+| [Stubborn crowd](strategies/stubborn_crowd/RULES.md): trade against losing traders who keep paying funding. Written by the weekly idea search in its trial run | Rejected on development history, 23 December 2026 | Lost 38% in 596 days, and no quarter was positive |
 
-This idea came from an earlier test that looked good: 55 trades in 120 days at about +2.5% each. That test
-used 48 coins picked by their trading volume at the end of the period. Here, with every coin that was listed
-at the time, the same 120 days lose 27%. Other things differ too (decisions every 4 hours, fitted costs), but
-the lesson stands: a short test on hand-picked coins proved nothing.
+The premium snapback came from an earlier test that looked good: 55 trades in 120 days at about +2.5% each.
+That test used 48 coins picked by their trading volume at the end of the period. Here, with every coin that was
+listed at the time, the same 120 days lose 27%. Other things differ too (decisions every 4 hours, fitted
+costs), but the lesson stands: a short test on hand-picked coins proved nothing.
 
-Fourteen attempts made before this project (variants of this idea, weather markets, funding spreads, listing
-trades and others) count in the log too, so the first idea here had to clear the bar for a fifteenth attempt.
+Fourteen attempts made before this project (variants of the premium snapback, weather markets, funding spreads,
+listing trades and others) count in the log too, so the first idea here had to clear the bar for a fifteenth
+attempt.
 
 The engine check passed first: 0 of 60 random strategies got through, even with free trading; a strategy that
 peeks at the future was caught; a planted 1% edge was found, and nothing was found when none was planted.
