@@ -22,6 +22,7 @@ from gauntlet.research import judge, ledger, strategies
 ACTIVE, KILLED = "active", "killed"
 CANARY = "canary"
 MARK_SECONDS = 60
+REFRESH_SECONDS = 45       # longest stretch of downloading between two marks
 EQUITY_SECONDS = 600
 SETTLE_SECONDS = 20        # let the venue publish a closed bar and its funding first
 WEIGHT_TOLERANCE = 1e-9
@@ -32,6 +33,7 @@ class Trader:
         self.db, self.api = db, api
         self.market: live.Snapshot | None = None
         self.next_equity = 0.0
+        self.refreshing: tuple[int, list[str]] = (0, [])  # bar, coins still to download
 
     # --- once a minute -------------------------------------------------------------------------
 
@@ -141,7 +143,12 @@ class Trader:
         waiting = [a for a in self.undecided(bar) if a["started"] < bar + bar_ms()]
         if not waiting:
             return
-        live.refresh_history(self.api, self.market.live)
+        if self.refreshing[0] != bar:
+            self.refreshing = (bar, self.market.live)
+        left = live.refresh_history(self.api, self.refreshing[1], time.time() + REFRESH_SECONDS)
+        self.refreshing = (bar, left)
+        if left:
+            return
         panel = live.recent_panel(bar, self.market.live)
         self.market = live.snapshot(self.api)
         for account in waiting:
@@ -241,7 +248,8 @@ def run() -> None:
         except (ApiError, live.IncompleteData, OSError, ValueError, KeyError) as e:
             print(f"paper trader: {type(e).__name__}: {e}", flush=True)
             beat("paper_error", f"{type(e).__name__}: {e}", ok=False)
-        time.sleep(max(1.0, MARK_SECONDS - (time.time() - started)))
+        busy = trader.refreshing[1]
+        time.sleep(1.0 if busy else max(1.0, MARK_SECONDS - (time.time() - started)))
 
 
 if __name__ == "__main__":
