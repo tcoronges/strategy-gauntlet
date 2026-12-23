@@ -43,7 +43,8 @@ CRITIC = {
 INTERFACE = f"""
 The file defines PARAMS (a dict of plain numbers) and weights(panel, p). Every number that is a choice must
 be in PARAMS; the only numbers allowed elsewhere are 0, 0.5, 1, 2, 4, 6, 24, 100 and guards of 1e-6 or less,
-and sums or products of constants must come to one of those too. Text may only be a PARAMS name or an option.
+and sums or products of constants must come to one of those too. Text may only stand in p["name"] or in an
+option such as kind="stable". p cannot be listed or looped over.
 weights returns a float array [bars, coins] of target positions as a fraction of the bankroll: 0.2 is 20%
 long, -0.2 is 20% short.
 Bars are 4 hours. Row i is decided at the close of bar i and traded during bar i+1. An order is sent only
@@ -115,8 +116,9 @@ def critic(rules: str, code: str, results: dict) -> str:
     return f"""A trading strategy has passed its tests on development history. You had no part in it. Your
 job is to argue that the result is fake. Look for: rules shaped to fit the past, profit from a few coins,
 trades or months, fills that could not happen in thin markets, costs that are too low for the moments when it
-trades, hidden exposure to the whole market, use of data that would not have been known in time, and a story
-about the losing side that does not hold up.
+trades, hidden exposure to the whole market, use of data that would not have been known in time, choices built
+from other numbers in the code instead of being named in PARAMS (the test that moves every setting misses
+those), and a story about the losing side that does not hold up.
 
 Set fatal to true only if you can point to a concrete flaw in the rules, the code or the numbers that makes
 the result invalid. General doubt is not enough: say it in the argument and set fatal to false. The strategy

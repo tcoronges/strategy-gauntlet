@@ -27,7 +27,7 @@ def test_dangerous_code_is_refused(line):
         check_code(body(line))
 
 
-@pytest.mark.parametrize("line", ["x = open('f')", "x = getattr(panel, 'close')", "x = eval('panel')"])
+@pytest.mark.parametrize("line", ["x = open(1)", "x = getattr(panel, p)", "x = eval(1)", "x = dict(n372=0)"])
 def test_missing_builtins_fail_at_run_time(line):
     with pytest.raises(StrategyError):
         run_strategy(body(line), {"a": 1}, make_panel([1.0, 2.0]))
@@ -127,6 +127,8 @@ def test_a_huge_error_message_is_cut():
 @pytest.mark.parametrize("line", [
     "x = 0.004", "x = 2 / 500", "x = -(6 * 24 + 1)", "x = 2 ** 0.5", "x = 1 << 5", "x = len('a' * 24)",
     "x = '0.004'", "x = b'ab'", "x = 3j", "x = 'a_long_piece_of_text_as_a_number'", "x = True + 6 * 4",
+    "x = int('hc', 24)", "x = len('abcdefg')", "x = (lambda **k: k)(n372=0)",
+    "x = 'abc'", "x = 'abc'[1]", "x = sum(1 for _ in 'abcdef')",
 ])
 def test_a_choice_cannot_hide_outside_the_settings(line):
     with pytest.raises(UnsafeCode):
@@ -145,3 +147,10 @@ def test_plain_numbers_and_options_are_allowed(line):
 def test_code_that_never_ends_is_stopped():
     with pytest.raises(StrategyError):
         run_strategy(body("while True: pass"), {"a": 1}, make_panel([1.0, 2.0]), seconds=1)
+
+
+def test_the_names_of_settings_cannot_carry_numbers():
+    with pytest.raises(UnsafeCode, match="names and numbers"):
+        check_code(GOOD.replace('"size": 0.1', '"0.0372": 1.0, "size": 0.1'))
+    with pytest.raises(StrategyError):
+        run_strategy(body("x = [k for k in p]"), {"a": 1}, make_panel([1.0, 2.0]))

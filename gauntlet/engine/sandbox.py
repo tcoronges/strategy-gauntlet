@@ -32,7 +32,7 @@ WALL_SECONDS = 480
 SAFE_BUILTINS = {
     name: getattr(builtins, name)
     for name in (
-        "abs all any bool dict enumerate filter float int len list map max min pow range reversed round "
+        "abs all any bool enumerate filter float int len list map max min pow range reversed round "
         "set sorted sum tuple zip ValueError"
     ).split()
 }
@@ -91,6 +91,16 @@ class View:
         self.shape = self.close.shape
 
 
+class Settings:
+    """PARAMS as a strategy sees it: values by name, and no way to list the names."""
+
+    def __init__(self, values: dict):
+        self._values = values
+
+    def __getitem__(self, name: str) -> float:
+        return self._values[name]
+
+
 def check_code(code: str) -> ast.Module:
     """Raise UnsafeCode unless every construct in the file is on the allow-list."""
     tree = ast.parse(code)
@@ -111,11 +121,11 @@ def check_code(code: str) -> ast.Module:
     names = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     if "weights" not in names:
         raise UnsafeCode("the file must define weights(panel, p)")
-    params = read_params(code)
+    read_params(code)
     for node in tree.body:
         if not (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PARAMS"):
             _require_plain_numbers(node)
-            _require_plain_strings(node, set(params))
+            _require_plain_strings(node)
     return tree
 
 
@@ -140,20 +150,27 @@ def _require_plain_numbers(tree: ast.AST) -> None:
             raise UnsafeCode(f"line {node.lineno}: the number {value} must be a named entry in PARAMS")
 
 
-def _require_plain_strings(tree: ast.AST, names: set[str]) -> None:
-    """Text is for PARAMS names, options such as kind="stable", comments and errors, never for numbers."""
-    free = set()
+def _require_plain_strings(tree: ast.AST) -> None:
+    """Text may only stand in p["name"], in an option such as kind="stable", in a comment or in an error.
+
+    Anywhere else it could be turned into a number that is not in PARAMS.
+    """
+    allowed = set()
     for node in ast.walk(tree):
-        comment = isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
-        if comment or isinstance(node, ast.Raise):
-            free |= {id(n) for n in ast.walk(node)}
+        if isinstance(node, ast.Raise):
+            allowed |= {id(n) for n in ast.walk(node)}
+        elif isinstance(node, ast.Subscript):
+            allowed.add(id(node.slice))
+        elif isinstance(node, (ast.keyword, ast.Expr)):
+            allowed.add(id(node.value))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            allowed |= {id(a) for a in node.args}
+        elif isinstance(node, ast.arguments) and node.kwarg:
+            raise UnsafeCode("** arguments are not allowed")
     for node in ast.walk(tree):
-        text = getattr(node, "value", None) if isinstance(node, ast.Constant) else ""
-        if isinstance(text, (bytes, complex)) or (
-            isinstance(text, str) and text and id(node) not in free and text not in names
-            and not (text.replace("_", "").isalpha() and len(text) <= 20 and "__" not in text)
-        ):
-            raise UnsafeCode(f"line {node.lineno}: this text is not allowed")
+        value = node.value if isinstance(node, ast.Constant) else None
+        if isinstance(value, (bytes, complex)) or (isinstance(value, str) and id(node) not in allowed):
+            raise UnsafeCode(f"line {node.lineno}: text is not allowed here")
 
 
 def read_params(code: str) -> dict[str, float]:
@@ -166,9 +183,10 @@ def read_params(code: str) -> dict[str, float]:
                 raise UnsafeCode("PARAMS must be a plain dict") from e
             if not isinstance(params, dict):
                 raise UnsafeCode("PARAMS must be a plain dict")
-            if all(isinstance(k, str) and type(v) in (int, float) for k, v in params.items()):
+            if all(isinstance(k, str) and k.isidentifier() and type(v) in (int, float)
+                   for k, v in params.items()):
                 return params
-            raise UnsafeCode("PARAMS may only contain numbers")
+            raise UnsafeCode("PARAMS may only contain names and numbers")
     raise UnsafeCode("the file must define PARAMS")
 
 
@@ -269,7 +287,7 @@ def _child(folder: Path) -> None:
         exec(program, scope)
         view = View({name: a[start:stop] if a.ndim else a for name, a in arrays.items()})
         expected = view.shape
-        result = np.asarray(scope["weights"](view, dict(job["params"])), dtype=np.float64)
+        result = np.asarray(scope["weights"](view, Settings(job["params"])), dtype=np.float64)
         if result.shape != expected:
             raise ValueError(f"weights have shape {result.shape}, expected {expected}")
         np.save(folder / f"out{k}.npy", result[-job["tail"] :])

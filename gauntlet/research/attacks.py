@@ -9,6 +9,7 @@ from gauntlet.engine.costs import CostModel
 from gauntlet.engine.evaluate import Evaluation, evaluate, make_weights
 from gauntlet.engine.sandbox import StrategyError
 from gauntlet.engine.segments import Segment
+from gauntlet.engine.simulate import clean_weights
 from gauntlet.research import thresholds
 from gauntlet.research.gates import Check, above, at_least, at_most, beats_sp500
 
@@ -23,7 +24,7 @@ def is_hedge(coin: str, weights: list[np.ndarray], segments: list[Segment]) -> b
         return False
     own, others = [], []
     for w, segment in zip(weights, segments, strict=True):
-        names, w = segment.panel.coins, np.nan_to_num(w)
+        names, w = segment.panel.coins, clean_weights(w, segment.panel)
         own.append(w[:, names.index(coin)])
         others.append(w[:, [c not in HEDGES for c in names]].sum(axis=1))
     a, b = np.concatenate(own), np.concatenate(others)
@@ -73,9 +74,18 @@ def neighbours(params: dict, change: float) -> list[dict]:
     return out
 
 
-def differs(a: list[np.ndarray], b: list[np.ndarray]) -> bool:
-    moved = sum(np.abs(np.nan_to_num(x) - np.nan_to_num(y)).sum() for x, y in zip(a, b, strict=True))
-    return moved > REAL_CHANGE * sum(np.abs(np.nan_to_num(y)).sum() for y in b)
+def held(weights: list[np.ndarray], segments: list[Segment]) -> np.ndarray:
+    """The positions a strategy really gets, after the hard limits, as one long row."""
+    return np.concatenate([clean_weights(w, s.panel).ravel() for w, s in zip(weights, segments, strict=True)])
+
+
+def differs(a: np.ndarray, b: np.ndarray) -> bool:
+    return float(np.abs(a - b).sum()) > REAL_CHANGE * float(np.abs(b).sum())
+
+
+def only_resizes(a: np.ndarray, b: np.ndarray) -> bool:
+    """Whether a is b times one number: the same decisions with more or less money."""
+    return not differs(a, b * float(a @ b) / max(float(b @ b), 1e-12))
 
 
 def try_neighbours(
@@ -86,8 +96,12 @@ def try_neighbours(
     costs: CostModel,
     change: float,
 ) -> list[dict]:
-    """Returns at nearby settings. A setting that changes next to nothing proves nothing and is left out."""
-    out = []
+    """Returns at nearby settings, leaving out those that prove nothing.
+
+    A setting that changes next to nothing proves nothing. Neither does a change of size, unless size is
+    all there is to change.
+    """
+    out, resized, base = [], [], held(weights, segments)
     for candidate in neighbours(params, change):
         name = next(k for k in params if candidate[k] != params[k])
         try:
@@ -95,10 +109,12 @@ def try_neighbours(
         except StrategyError:  # rules that break when a number moves are as fragile as rules that lose
             out.append({"setting": name, "value": candidate[name], "return": -1.0})
             continue
-        if differs(nearby, weights):
+        now = held(nearby, segments)
+        if differs(now, base):
             total = evaluate(nearby, segments, costs).metrics.total_return
-            out.append({"setting": name, "value": candidate[name], "return": round(total, 4)})
-    return out
+            row = {"setting": name, "value": candidate[name], "return": round(total, 4)}
+            (resized if only_resizes(now, base) else out).append(row)
+    return out or resized
 
 
 def knife_edges(moved: list[dict]) -> int:

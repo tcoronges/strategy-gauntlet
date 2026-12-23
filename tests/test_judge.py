@@ -183,3 +183,39 @@ def test_a_test_that_is_still_running_is_not_closed():
         assert closing.is_alive() and judge.labels()["s"]["label"] == judge.IN_REVIEW
     closing.join(10)
     assert "in the middle" in judge.labels()["s"]["reason"]
+
+
+BTC_ONLY = """
+PARAMS = {"size": 0.4, "entry": 0.004}
+def weights(panel, p):
+    premium = np.nan_to_num(panel.premium)
+    signal = np.where(premium > p["entry"], -1.0, np.where(premium < -p["entry"], 1.0, 0.0))
+    out = np.where(panel.alive, p["size"] / 24 * signal, 0.0)
+    out[:, panel.btc] = p["size"] * signal[:, panel.btc]
+    dead = ~panel.alive
+    return out - dead * (out[:, panel.btc] / np.maximum(dead.sum(axis=1), 1))[:, None]
+"""
+
+
+def test_weights_on_coins_that_cannot_be_traded_do_not_make_a_hedge():
+    whole = synthetic_panel(0.0, bars=60, coins=10)
+    alive = whole.alive.copy()
+    alive[:, 5:] = False
+    history = [segments.Segment("x", dataclasses.replace(whole, alive=alive), 6, [MARKET_DB])]
+    weights = make_weights(BTC_ONLY, {"size": 0.4, "entry": 0.004}, history)
+    assert not attacks.is_hedge("BTC", weights, history)
+
+
+def test_a_change_of_size_is_no_proof_of_robustness():
+    history, cost = segments.development(), costs.load()
+    code = FOLLOW_PREMIUM.replace('"size": 0.1', '"size": 0.1, "coins": 20').replace(
+        "np.where(panel.alive,", 'np.where(panel.alive & (np.arange(panel.shape[1]) < p["coins"]),')
+    for size in (0.1, 6.0):  # 6.0 is cut to the hard limit, so moving it changes nothing at all
+        params = {"size": size, "coins": 20, "entry": 0.004}
+        weights = make_weights(code, params, history)
+        moved = attacks.try_neighbours(code, params, weights, history, cost, 0.25)
+        assert [m["setting"] for m in moved] == ["coins", "coins"]
+    params = {"size": 0.1, "entry": 0.004}  # nothing but size matters here, so size has to do
+    weights = make_weights(FOLLOW_PREMIUM, params, history)
+    moved = attacks.try_neighbours(FOLLOW_PREMIUM, params, weights, history, cost, 0.25)
+    assert [m["setting"] for m in moved] == ["size", "size"]

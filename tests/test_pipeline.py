@@ -50,6 +50,7 @@ def judged(monkeypatch, develops=True, locked=True):
 
     started = []
     monkeypatch.setattr(judge, "test_development", development)
+    monkeypatch.setattr(judge, "require_testable", lambda: None)
     monkeypatch.setattr(judge, "look_at_locked", look)
     monkeypatch.setattr(accounts, "start", started.append)
     return started
@@ -113,7 +114,14 @@ def test_malformed_ideas_do_not_end_the_search(claude, monkeypatch, params):
     assert ledger.of_kind("ai_run_finished")[-1]["note"] == ""
 
 
+def test_a_machine_that_cannot_test_does_not_ask_for_ideas(claude):
+    with pytest.raises(judge.Refused):
+        pipeline.run()
+    assert not ledger.of_kind("ai_run_started")
+
+
 def test_runs_are_limited_paused_and_switched_off(claude, monkeypatch):
+    judged(monkeypatch)
     claude += [{"ideas": []}]
     assert pipeline.run()["ran"]
     assert "weekly limit" in pipeline.run()["reason"]

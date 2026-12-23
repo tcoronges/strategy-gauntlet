@@ -69,6 +69,12 @@ def require_ready() -> None:
         raise Refused("the attempts made before this project are not in the log yet")
 
 
+def require_testable() -> None:
+    """Refuse to look for ideas when none could be tested, whatever the idea."""
+    require_ready()
+    segments.development()
+
+
 def already_tested(strategy: Strategy, entries: list[dict]) -> str | None:
     """The name under which the same code was tested before, whatever it is called now."""
     return next((e["strategy"] for e in ledger.of_kind("trial", entries)

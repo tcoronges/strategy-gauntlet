@@ -171,6 +171,7 @@ def run(count: int | None = None) -> dict:
     entries = ledger.read()
     if reason := reason_not_to_run(entries):
         return {"ran": False, "reason": reason, "results": {}}
+    judge.require_testable()
     cfg = settings()["research"]
     budget = Budget(cfg["max_claude_calls_per_run"])
     ledger.append("ai_run_started", limit_calls=budget.calls_left)
