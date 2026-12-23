@@ -108,15 +108,25 @@ def criticise(strategy: strategies.Strategy, budget: Budget) -> bool:
     return judge.record_critic(strategy, bool(answer["fatal"]), answer["argument"])
 
 
-def judge_idea(strategy: strategies.Strategy, budget: Budget) -> str:
-    alive = (
-        judge.test_development(strategy)
-        and criticise(strategy, budget)
-        and judge.look_at_locked(strategy)
-    )
-    if alive:
+def finish(strategy: strategies.Strategy, budget: Budget) -> str:
+    """From a passed development test to the end: critic, locked look, paper account."""
+    if criticise(strategy, budget) and judge.look_at_locked(strategy):
         accounts.start(strategy.name)
     return judge.labels()[strategy.name]["label"]
+
+
+def judge_idea(strategy: strategies.Strategy, budget: Budget) -> str:
+    return finish(strategy, budget) if judge.test_development(strategy) else judge.REJECTED
+
+
+def waiting_for_critic(entries: list[dict]) -> list[str]:
+    """Ideas that passed development in an earlier run that was cut short before the critic."""
+    out = []
+    for name, verdict in judge.labels(entries).items():
+        kinds = {e["kind"] for e in entries if e.get("trial") == verdict["trial"]}
+        if verdict["label"] == judge.IN_REVIEW and "attack_result" in kinds and "critic" not in kinds:
+            out.append(name)
+    return out
 
 
 def run(count: int | None = None) -> dict:
@@ -129,6 +139,8 @@ def run(count: int | None = None) -> dict:
     ledger.append("ai_run_started", limit_calls=budget.calls_left)
     results, note = {}, ""
     try:
+        for name in waiting_for_critic(entries):
+            results[name] = finish(strategies.load(name), budget)
         example = (strategies.FOLDER / "premium_snapback" / "strategy.py").read_text()
         prompt = prompts.ideas(count or cfg["ideas_per_run"], history_for_prompt(entries), example)
         proposed = claude_client.ask(prompt, prompts.IDEAS, budget)["ideas"][: count or cfg["ideas_per_run"]]
