@@ -8,80 +8,88 @@ watchdog workflow on GitHub reads status.json from the same branch and fails if 
 
 import json
 import shutil
-import subprocess
 
 from gauntlet import config
+from gauntlet.data.client import single_instance
 from gauntlet.paper import db as records
 from gauntlet.report import health, status
+from gauntlet.repository import git
 
 FOLDER = config.VAR / "backup"
 BRANCH = "records"
-TABLES = ("accounts", "positions", "goals", "decisions", "orders", "funding_paid", "trades", "equity",
-          "comparisons")
+GROWING = ("accounts", "decisions", "orders", "funding_paid", "trades", "equity", "comparisons")
+CURRENT = ("positions", "goals")
 
 
 class BackupError(RuntimeError):
     pass
 
 
-def git(*arguments: str) -> str:
-    done = subprocess.run(["git", *arguments], cwd=FOLDER, capture_output=True, text=True, timeout=300)
-    if done.returncode:
-        raise BackupError(f"git {arguments[0]}: {done.stderr.strip()[:300]}")
-    return done.stdout.strip()
-
-
 def prepare() -> None:
     """A separate clone that holds only the records branch."""
     if (FOLDER / ".git").exists():
+        (FOLDER / ".git" / "index.lock").unlink(missing_ok=True)  # left by a crash: we hold the only lock
         return
-    remote = health.git("remote", "get-url", "origin")
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    git("init", "-q", "-b", BRANCH)
-    git("remote", "add", "origin", remote)
-    git("config", "user.name", "strategy-gauntlet")
-    git("config", "user.email", "strategy-gauntlet@localhost")
-    if git("ls-remote", "--heads", "origin", BRANCH):
-        git("fetch", "-q", "origin", BRANCH)
-        git("reset", "-q", "--hard", f"origin/{BRANCH}")
+    remote, fresh = git("remote", "get-url", "origin"), FOLDER.with_name("backup.new")
+    shutil.rmtree(fresh, ignore_errors=True)
+    fresh.mkdir(parents=True)
+    git("init", "-q", "-b", BRANCH, folder=fresh)
+    git("remote", "add", "origin", remote, folder=fresh)
+    git("config", "user.name", "strategy-gauntlet", folder=fresh)
+    git("config", "user.email", "strategy-gauntlet@localhost", folder=fresh)
+    if git("ls-remote", "--heads", "origin", BRANCH, folder=fresh):
+        git("fetch", "-q", "origin", BRANCH, folder=fresh)
+        git("reset", "-q", "--hard", f"origin/{BRANCH}", folder=fresh)
+    fresh.rename(FOLDER)
 
 
-def check_log_only_grew() -> None:
-    """Refuse to overwrite a longer or different log that is already backed up."""
+def save_log() -> None:
+    """Copy the complete lines of the trial log. It may only ever have grown."""
     saved = FOLDER / "ledger.jsonl"
-    if saved.exists() and not config.LEDGER.read_text().startswith(saved.read_text()):
+    text = config.LEDGER.read_text() if config.LEDGER.exists() else ""
+    text = text[: text.rfind("\n") + 1]
+    if saved.exists() and not text.startswith(saved.read_text()):
         raise BackupError("the trial log no longer starts with the backed-up copy")
+    if text:
+        saved.write_text(text)
 
 
-def export_paper() -> None:
-    (FOLDER / "paper").mkdir(exist_ok=True)
+def save_paper() -> None:
+    folder = FOLDER / "paper"
+    folder.mkdir(exist_ok=True)
     db = records.connect()
-    for table in TABLES:
+    for table in (*GROWING, *CURRENT):
         rows = db.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+        file = folder / f"{table}.jsonl"
+        if table in GROWING and file.exists() and len(file.read_text().splitlines()) > len(rows):
+            raise BackupError(f"paper records are missing from {table}; the backed-up copy is kept")
         lines = (json.dumps(dict(r), separators=(",", ":")) for r in rows)
-        (FOLDER / "paper" / f"{table}.jsonl").write_text("".join(line + "\n" for line in lines))
+        file.write_text("".join(line + "\n" for line in lines))
     db.close()
 
 
+def push() -> None:
+    prepare()
+    save_log()
+    save_paper()
+    if config.REPORTS_DIR.exists():
+        shutil.copytree(config.REPORTS_DIR, FOLDER / "reports", dirs_exist_ok=True)
+    checks = [h.as_dict() for h in health.check() if h.name != "Backup to GitHub"]
+    state = {"t": status.now(), "ok": all(c["ok"] for c in checks), "health": checks}
+    (FOLDER / "status.json").write_text(json.dumps(state, indent=1) + "\n")
+    git("add", "-A", folder=FOLDER)
+    git("commit", "-q", "-m", f"Records for {config.iso(int(state['t'] * 1000))[:10]}", folder=FOLDER)
+    git("push", "-q", "origin", BRANCH, folder=FOLDER)
+
+
 def run() -> None:
-    try:
-        prepare()
-        if config.LEDGER.exists():
-            check_log_only_grew()
-            shutil.copy(config.LEDGER, FOLDER / "ledger.jsonl")
-        export_paper()
-        if config.REPORTS_DIR.exists():
-            shutil.copytree(config.REPORTS_DIR, FOLDER / "reports", dirs_exist_ok=True)
-        checks = [h.as_dict() for h in health.check() if h.name != "Backup to GitHub"]
-        state = {"t": status.now(), "ok": all(c["ok"] for c in checks), "health": checks}
-        (FOLDER / "status.json").write_text(json.dumps(state, indent=1) + "\n")
-        git("add", "-A")
-        git("commit", "-q", "-m", f"Records for {config.iso(state['t'] * 1000)[:10]}")
-        git("push", "-q", "origin", BRANCH)
-    except (BackupError, OSError, subprocess.TimeoutExpired) as e:
-        status.beat("backup", str(e), ok=False)
-        raise
-    status.beat("backup", "trial log, paper records and reports pushed")
+    with single_instance("backup", wait=True):
+        try:
+            push()
+        except Exception as e:
+            status.beat("backup", f"{type(e).__name__}: {e}"[:300], ok=False)
+            raise
+        status.beat("backup", "trial log, paper records and reports pushed")
 
 
 if __name__ == "__main__":

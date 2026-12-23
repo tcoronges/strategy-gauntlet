@@ -1,8 +1,10 @@
 """Collect everything worth showing. The dashboard, the weekly report and the backup all use this."""
 
+import sqlite3
 import time
 from dataclasses import asdict
 
+from gauntlet.config import scrub
 from gauntlet.paper import compare, forward
 from gauntlet.paper import db as records
 from gauntlet.paper.trader import CANARY
@@ -32,33 +34,42 @@ def _tested(entries: list[dict]) -> list[dict]:
     return sorted(out, key=lambda s: -s["tested"])
 
 
-def _accounts() -> list[dict]:
-    db = records.connect()
-    out = []
+def _account(db: sqlite3.Connection, account: sqlite3.Row) -> dict:
+    progress = forward.measure(db, account)
+    held = records.positions(db, account["strategy"])
+    return {
+        "strategy": account["strategy"],
+        "is_strategy": account["kind"] != CANARY,
+        "status": account["status"],
+        "reason": account["reason"],
+        "started": account["started"],
+        "bankroll": account["bankroll"],
+        "equity": round(records.equity_of(db, account), 2),
+        "positions": [{"coin": p["coin"], "usd": round(p["units"] * p["mark"], 2),
+                       "pnl": round(p["pnl"], 2)} for p in held],
+        "forward": asdict(progress) if progress else None,
+        "checks": [c.as_dict() for c in forward.checks(progress)] if progress else [],
+        "judged_after": forward.judging_day(records.expected(account)),
+        "comparison": compare.latest(db, account["strategy"]),
+    }
+
+
+def _accounts() -> tuple[list[dict], list[health.Health]]:
+    """Every paper account, and a failed check for each one that could not be shown."""
+    db, shown, problems = records.connect(), [], []
     for account in records.accounts(db):
-        progress = forward.measure(db, account)
-        held = records.positions(db, account["strategy"])
-        out.append({
-            "strategy": account["strategy"],
-            "is_strategy": account["kind"] != CANARY,
-            "status": account["status"],
-            "reason": account["reason"],
-            "started": account["started"],
-            "bankroll": account["bankroll"],
-            "equity": round(records.equity_of(db, account), 2),
-            "positions": [{"coin": p["coin"], "usd": round(p["units"] * p["mark"], 2),
-                           "pnl": round(p["pnl"], 2)} for p in held],
-            "forward": asdict(progress) if progress else None,
-            "checks": [c.as_dict() for c in forward.checks(progress)] if progress else [],
-            "judged_after": forward.judging_day(records.expected(account)),
-            "comparison": compare.latest(db, account["strategy"]),
-        })
+        try:
+            shown.append(_account(db, account))
+        except Exception as e:
+            detail = scrub(f"cannot be shown: {type(e).__name__}: {e}")[:200]
+            problems.append(health.Health(f"Account {account['strategy']}", False, detail))
     db.close()
-    return out
+    return shown, problems
 
 
 def collect() -> dict:
-    checks = health.check()
+    accounts, problems = _accounts()
+    checks = health.check() + problems
     try:
         entries = ledger.read()
     except (ledger.Tampered, KeyError, ValueError):
@@ -76,7 +87,7 @@ def collect() -> dict:
         "locked_looks": looks,
         "next_locked_p": gates.locked_p_limit(looks + 1),
         "strategies": tested,
-        "accounts": _accounts(),
+        "accounts": accounts,
         "last_search": runs[-1] if runs else None,
         "earlier_work": [i for e in ledger.of_kind("earlier_work", entries) for i in e["ideas"]],
     }

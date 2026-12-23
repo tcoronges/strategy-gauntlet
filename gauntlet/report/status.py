@@ -3,7 +3,8 @@
 import json
 import time
 
-from gauntlet.config import STATUS_DIR
+from gauntlet.config import STATUS_DIR, scrub
+from gauntlet.repository import running_code
 
 
 def now() -> float:
@@ -13,7 +14,7 @@ def now() -> float:
 def beat(name: str, note: str = "", ok: bool = True) -> None:
     STATUS_DIR.mkdir(parents=True, exist_ok=True)
     partial = STATUS_DIR / f"{name}.partial"
-    partial.write_text(json.dumps({"t": now(), "note": note, "ok": ok}))
+    partial.write_text(json.dumps({"t": now(), "note": scrub(note), "ok": ok, "code": running_code()}))
     partial.rename(STATUS_DIR / f"{name}.json")
 
 

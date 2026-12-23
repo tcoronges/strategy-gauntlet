@@ -4,9 +4,12 @@ import subprocess
 import time
 
 import pytest
+from helpers import open_account
 
 from gauntlet import config
+from gauntlet import weekly as job
 from gauntlet.config import REPO
+from gauntlet.paper import db as records
 from gauntlet.report import backup, health, status, summary, weekly
 from gauntlet.research import ledger
 
@@ -54,7 +57,8 @@ def github(tmp_path, monkeypatch):
     """A local bare repository that stands in for GitHub."""
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
-    monkeypatch.setattr(health, "git", lambda *a: str(remote))
+    real = backup.git
+    monkeypatch.setattr(backup, "git", lambda *a, **k: real(*a, **k) if k else str(remote))
     return remote
 
 
@@ -78,6 +82,83 @@ def test_backup_reaches_the_remote_and_only_grows(github):
     with pytest.raises(backup.BackupError, match="no longer starts"):
         backup.run()
     assert not health.heartbeat("x", "backup", 60).ok
+
+
+def test_backup_survives_leftovers_of_a_crash(github):
+    ledger.append("note", x=1)
+    (backup.FOLDER.with_name("backup.new")).mkdir()
+    backup.run()
+    (backup.FOLDER / ".git" / "index.lock").touch()
+    with open(config.LEDGER, "a") as f:
+        f.write('{"cut short')
+    backup.run()
+    assert saved(github, "ledger.jsonl").count("\n") == 1 and "cut" not in saved(github, "ledger.jsonl")
+
+
+def test_lost_paper_records_never_replace_the_saved_ones(github):
+    db = records.connect()
+    open_account(db)
+    backup.run()
+    db.close()
+    config.PAPER_DB.unlink()
+    with pytest.raises(backup.BackupError, match="missing"):
+        backup.run()
+    assert '"strategy":"s"' in saved(github, "paper/accounts.jsonl")
+
+
+def test_accounts_must_exist_run_and_decide_in_time():
+    assert not health.paper_records().ok
+    ledger.append("paper_start", strategy="s")
+    assert "gone" in health.paper_records().detail
+    db = records.connect()
+    open_account(db, started=int(time.time() * 1000) - 3 * config.DAY_MS)
+    assert health.paper_records().ok and not health.missed_decisions().ok
+    last = int(time.time() * 1000) // config.bar_ms() * config.bar_ms()
+    with db:
+        db.executemany("INSERT INTO decisions VALUES('s',?,0,'late','{}')",
+                       [(last - k * config.bar_ms(),) for k in range(14)])
+    assert not health.missed_decisions().ok
+    with db:
+        db.execute("UPDATE decisions SET status='on time'")
+    assert health.missed_decisions().ok
+
+
+def test_a_clock_from_the_future_is_not_fresh(monkeypatch):
+    status.beat("feed")
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() - 3600)
+    assert not health.heartbeat("x", "feed", 60).ok
+
+
+def test_one_broken_account_does_not_hide_the_others(monkeypatch):
+    db = records.connect()
+    open_account(db, "good")
+    open_account(db, "bad")
+    real = summary.forward.measure
+    monkeypatch.setattr(summary.forward, "measure",
+                        lambda db, a: 1 / 0 if a["strategy"] == "bad" else real(db, a))
+    data = summary.collect()
+    assert [a["strategy"] for a in data["accounts"]] == ["good"]
+    assert any(h["name"] == "Account bad" and not h["ok"] for h in data["health"])
+
+
+def test_home_folder_and_line_breaks_stay_out_of_reports():
+    status.beat("x", f"cannot open {config.Path.home()}/secret")
+    assert "~/secret" in status.read("x")["note"]
+    assert weekly.one_line("a\n## fake heading\n b") == "a ## fake heading b"
+
+
+def test_a_skipped_search_does_not_hide_an_earlier_failure(monkeypatch):
+    monkeypatch.setattr(job.judge, "engine_is_proven", lambda: True)
+    skipped = {"ran": False, "reason": "the weekly limit on runs has been reached", "results": {}}
+    monkeypatch.setattr(job.pipeline, "run", lambda count: skipped)
+    assert "weekly limit" in job.search(None)
+    status.beat("weekly", "Claude is not logged in", ok=False)
+    with pytest.raises(RuntimeError, match="not logged in"):
+        job.search(None)
+    monkeypatch.setattr(job.pipeline, "run", lambda count: {**skipped, "reason": "paused: 30 ideas"})
+    with pytest.raises(RuntimeError, match="paused"):
+        job.search(None)
 
 
 def test_watchdog_fails_on_old_or_bad_status(watchdog):

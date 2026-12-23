@@ -23,10 +23,9 @@ addopts = "-q"
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+extend-exclude = ["strategies"]    # written by the idea search; the sandbox has its own rules for them
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["SIM905"]  # word lists written as one split string are easier to read
 
-[tool.ruff.lint.per-file-ignores]
-"strategies/*" = ["F821"]  # np and math are supplied by the sandbox

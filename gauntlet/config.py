@@ -41,5 +41,10 @@ def locked_range() -> tuple[int, int]:
     return day_ms(s["start"]), day_ms(s["end"])
 
 
+def scrub(text: str) -> str:
+    """Error messages end up on GitHub; keep the home folder, and so the user name, out of them."""
+    return text.replace(str(Path.home()), "~")
+
+
 def bar_ms() -> int:
     return settings()["engine"]["bar_hours"] * HOUR_MS

@@ -13,7 +13,7 @@ MAX_AGE_HOURS = 36
 
 def problems(state: dict, now: float) -> list[str]:
     age = (now - state["t"]) / 3600
-    out = [f"the last backup is {age:.0f} hours old"] if age > MAX_AGE_HOURS else []
+    out = [f"the last backup is {age:.0f} hours old"] if not -1 <= age <= MAX_AGE_HOURS else []
     return out + [f"{h['name']}: {h['detail']}" for h in state["health"] if not h["ok"]]
 
 

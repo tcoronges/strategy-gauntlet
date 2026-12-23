@@ -10,6 +10,7 @@ Restart=always
 RestartSec=10
 MemoryMax=600M
 MemorySwapMax=200M
+OOMPolicy=continue
 OOMScoreAdjust=500
 Nice=5
 

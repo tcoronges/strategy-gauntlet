@@ -10,11 +10,12 @@ import traceback
 from gauntlet.data import backfill
 from gauntlet.data.client import single_instance
 from gauntlet.paper import compare, forward
-from gauntlet.report import backup, health
+from gauntlet.report import backup
 from gauntlet.report.status import beat
+from gauntlet.repository import git
 
 STEPS = (
-    ("fetching from GitHub", lambda: health.git("fetch", "-q", "origin")),
+    ("fetching from GitHub", lambda: git("fetch", "-q", "origin")),
     ("market data", backfill.run),
     ("paper comparison", compare.run),
     ("forward tests", forward.run),

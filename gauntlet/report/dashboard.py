@@ -29,13 +29,13 @@ class Cache:
     """One collection at a time, reused for a few seconds, so many viewers cost no more than one."""
 
     def __init__(self):
-        self.lock, self.made, self.body = threading.Lock(), 0.0, b""
+        self.lock, self.made, self.body = threading.Lock(), -CACHE_SECONDS, b""
 
     def get(self) -> bytes:
         with self.lock:
-            if time.time() - self.made > CACHE_SECONDS:
+            if time.monotonic() - self.made > CACHE_SECONDS:
                 self.body = json.dumps({**summary.collect(), "report": weekly.latest()}).encode()
-                self.made = time.time()
+                self.made = time.monotonic()
             return self.body
 
 

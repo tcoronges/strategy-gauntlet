@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-git pull --ff-only
+git pull --rebase --quiet
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip install --quiet --editable .
 

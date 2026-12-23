@@ -7,6 +7,7 @@ WorkingDirectory=%h/strategy-gauntlet
 ExecStart=%h/strategy-gauntlet/.venv/bin/python -m gauntlet.weekly
 MemoryMax=900M
 MemorySwapMax=200M
+OOMPolicy=continue
 OOMScoreAdjust=700
 Nice=10
 TimeoutStartSec=6h

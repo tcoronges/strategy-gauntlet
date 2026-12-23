@@ -10,18 +10,22 @@ from gauntlet.config import DAY_MS, REPORTS_DIR, iso
 from gauntlet.report import summary
 
 
+def one_line(text: str, limit: int = 400) -> str:
+    return " ".join(text.split())[:limit]
+
+
 def percent(x: float | None) -> str:
     return "n/a" if x is None else f"{x:+.1%}"
 
 
 def tested_line(s: dict) -> str:
     d = s["development"]
-    line = f"- **{s['title']}**: {s['label']}."
+    line = f"- **{one_line(s['title'], 100)}**: {s['label']}."
     if d:
         line += f" On history it returned {percent(d['total_return'])} against the S&P 500's "
         line += f"{percent(d['sp500_return'])}, with a worst drop of {d['max_drawdown']:.0%}."
     if s["reason"] and s["label"] == "rejected":
-        line += f" Why: {s['reason'][:400]}."
+        line += f" Why: {one_line(s['reason'])}."
     return line
 
 
@@ -50,8 +54,9 @@ def text(data: dict) -> str:
     out += ["## Tried this week", ""]
     out += [tested_line(s) for s in new] or ["Nothing was tested."]
     if (run := data["last_search"]) and run["t"] > week_ago:
-        out += [f"- {name}: {result}" for name, result in run["results"].items() if "unusable" in result]
-        out += [f"- The idea search {run['note']}."] if run["note"] else []
+        unusable = [(name, r) for name, r in run["results"].items() if "unusable" in r]
+        out += [f"- {one_line(name, 60)}: {one_line(result)}" for name, result in unusable]
+        out += [f"- The idea search {one_line(run['note'])}."] if run["note"] else []
     out += ["", "## Paper trading", ""]
     out += [line for a in data["accounts"] for line in account_lines(a)] or ["Nothing is paper trading."]
     ready = [s["title"] for s in data["strategies"] if s["label"] == "ready for a small real-money test"]
