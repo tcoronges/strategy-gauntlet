@@ -1,5 +1,6 @@
 """The weekly idea search: propose, check, test, criticise, and start paper trading survivors."""
 
+import contextlib
 import re
 import time
 
@@ -7,7 +8,7 @@ from gauntlet.config import DAY_MS, settings
 from gauntlet.engine.sandbox import UnsafeCode, check_code, run_strategy
 from gauntlet.engine.selfcheck import synthetic_panel
 from gauntlet.paper import accounts
-from gauntlet.research import claude_client, judge, ledger, prompts, strategies
+from gauntlet.research import claude_client, judge, ledger, prompts, strategies, usage
 from gauntlet.research.claude_client import Budget, ClaudeError
 
 RESERVED = {"pipeline_canary"}
@@ -149,7 +150,7 @@ def attempt(step):
     """One bad idea must not end the search. Without Claude there is no search, so that error goes on."""
     try:
         return step()
-    except ClaudeError:
+    except (ClaudeError, usage.LimitReached, usage.Unreadable):
         raise
     except Exception as e:
         return f"unusable: {type(e).__name__}: {e}"[:300]
@@ -173,15 +174,24 @@ def run(count: int | None = None) -> dict:
         return {"ran": False, "reason": reason, "results": {}}
     judge.require_testable()
     cfg = settings()["research"]
-    budget = Budget(cfg["max_claude_calls_per_run"])
+    earlier = [e["usage"]["limits"] for e in ledger.of_kind("ai_run_finished", entries)]
+    budget = Budget(cfg["max_claude_calls_per_run"], usage.Meter(claude_client.limits(), earlier))
+    try:
+        budget.meter.require_room()
+    except usage.LimitReached as e:
+        return {"ran": False, "reason": str(e), "results": {}}
     ledger.append("ai_run_started", limit_calls=budget.calls_left)
     results: dict[str, str] = {}
-    note = "stopped by an error"
+    note, limited = "stopped by an error", False
     try:
         search(count or cfg["ideas_per_run"], budget, results)
         note = ""
+    except usage.LimitReached as e:
+        note, limited = f"stopped early: {e}", True
     except ClaudeError as e:
         note = f"stopped early: {e}"
     finally:
+        with contextlib.suppress(ClaudeError, usage.LimitReached, usage.Unreadable):
+            budget.meter.update(claude_client.limits())  # so that the last question counts too
         ledger.append("ai_run_finished", usage=budget.as_dict(), results=results, note=note)
-    return {"ran": True, "reason": note, "results": results, "usage": budget.as_dict()}
+    return {"ran": True, "limited": limited, "reason": note, "results": results, "usage": budget.as_dict()}

@@ -20,6 +20,8 @@ def search(count: int | None) -> str:
         raise RuntimeError("the engine failed its own checks")
     result = pipeline.run(count)
     print(result)
+    if result["ran"] and result["limited"]:
+        return f"tested {len(result['results'])} ideas, {result['reason']}"
     if result["ran"] and result["reason"]:
         raise RuntimeError(result["reason"])
     if result["ran"]:

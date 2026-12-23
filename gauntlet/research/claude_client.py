@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gauntlet.config import settings
+from gauntlet.research import usage
 
 TOKEN_FILE = Path.home() / ".config" / "gauntlet" / "claude_token"
 
@@ -22,9 +23,10 @@ class ClaudeError(RuntimeError):
 
 @dataclass
 class Budget:
-    """Hard cap on calls in one run. Weekly usage cannot be read reliably, so calls are counted."""
+    """What one run may use: a number of calls, and a share of the account's limits."""
 
     calls_left: int
+    meter: usage.Meter
     calls: int = 0
     output_tokens: int = 0
     list_price_usd: float = 0.0
@@ -37,7 +39,8 @@ class Budget:
 
     def as_dict(self) -> dict:
         return {"calls": self.calls, "output_tokens": self.output_tokens,
-                "list_price_usd": round(self.list_price_usd, 3), "models": sorted(self.models)}
+                "list_price_usd": round(self.list_price_usd, 3), "models": sorted(self.models),
+                "limits": self.meter.as_dict()}
 
 
 def environment() -> dict:
@@ -50,6 +53,36 @@ def environment() -> dict:
     return env
 
 
+def _call(prompt: str, model: str, *extra: str) -> list[dict]:
+    """Run Claude Code once and return everything it reported."""
+    command = [
+        "claude", "-p", "--model", model, "--tools", "", "--disallowedTools", "mcp__*",
+        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "",
+        "--permission-mode", "dontAsk", "--no-session-persistence", "--max-turns", "4",
+        "--output-format", "stream-json", "--verbose", *extra,
+    ]
+    with tempfile.TemporaryDirectory() as empty:
+        try:
+            done = subprocess.run(command, input=prompt, capture_output=True, text=True, cwd=empty,
+                                  env=environment(), timeout=settings()["research"]["claude_timeout_seconds"])
+        except FileNotFoundError as e:
+            raise ClaudeError("Claude Code is not installed") from e
+        except subprocess.TimeoutExpired as e:
+            raise ClaudeError("Claude did not answer in time") from e
+    events = usage.parse_events(done.stdout)
+    reply = next((e for e in events if e.get("type") == "result"), None)
+    if reply is None:
+        raise ClaudeError((done.stderr or done.stdout).strip()[:300] or "no answer")
+    if reply.get("is_error"):
+        raise ClaudeError(str(reply.get("result") or reply.get("subtype"))[:300])
+    return events
+
+
+def limits() -> dict[str, dict]:
+    """How full the account's limits are now, read with the smallest possible question."""
+    return usage.read(_call("Reply with: ok", settings()["research"]["probe_model"]))
+
+
 def ask(prompt: str, schema: dict, budget: Budget) -> dict:
     """One question, one structured answer."""
     cfg = settings()["research"]
@@ -57,27 +90,13 @@ def ask(prompt: str, schema: dict, budget: Budget) -> dict:
         raise ClaudeError("AI use is switched off in config/settings.toml")
     if budget.calls_left <= 0:
         raise ClaudeError("this run has used all its Claude calls")
+    budget.meter.update(limits())
+    budget.meter.require_room()
     budget.calls_left -= 1
     budget.calls += 1
-    command = [
-        "claude", "-p", "--model", cfg["model"], "--tools", "", "--disallowedTools", "mcp__*",
-        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "",
-        "--permission-mode", "dontAsk", "--no-session-persistence", "--max-turns", "4",
-        "--output-format", "json", "--json-schema", json.dumps(schema),
-    ]
-    with tempfile.TemporaryDirectory() as empty:
-        try:
-            done = subprocess.run(command, input=prompt, capture_output=True, text=True, cwd=empty,
-                                  env=environment(), timeout=cfg["claude_timeout_seconds"])
-        except FileNotFoundError as e:
-            raise ClaudeError("Claude Code is not installed") from e
-        except subprocess.TimeoutExpired as e:
-            raise ClaudeError("Claude did not answer in time") from e
-    try:
-        reply = json.loads(done.stdout)
-    except json.JSONDecodeError as e:
-        raise ClaudeError((done.stderr or done.stdout).strip()[:300] or "no answer") from e
+    events = _call(prompt, cfg["model"], "--json-schema", json.dumps(schema))
+    reply = next(e for e in events if e.get("type") == "result")
     budget.spend(reply)
-    if reply.get("is_error") or not isinstance(reply.get("structured_output"), dict):
-        raise ClaudeError(str(reply.get("result") or reply.get("subtype"))[:300])
+    if not isinstance(reply.get("structured_output"), dict):
+        raise ClaudeError(f"no usable answer: {str(reply.get('result') or reply.get('subtype'))[:300]}")
     return reply["structured_output"]

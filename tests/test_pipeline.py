@@ -5,12 +5,16 @@ import copy
 import pytest
 
 from gauntlet.paper import accounts
-from gauntlet.research import claude_client, judge, ledger, pipeline, strategies
+from gauntlet.research import claude_client, judge, ledger, pipeline, strategies, usage
 from gauntlet.research.claude_client import Budget, ClaudeError
 
 CODE = 'PARAMS = {"size": 0.1}\ndef weights(panel, p):\n    return np.where(panel.alive, p["size"], 0.0)\n'
 IDEA = {"name": "My Idea!", "title": "My idea", "summary": "s", "losing_side": "l", "rules": "r",
         "code": CODE}
+
+
+def limits(used):
+    return {w: {"used": used, "resets": 10**10} for w in usage.WINDOWS}
 
 
 @pytest.fixture
@@ -31,6 +35,7 @@ def claude(monkeypatch, tmp_path):
         (folder / "premium_snapback" / name).write_text(CODE)
     monkeypatch.setattr(strategies, "FOLDER", folder)
     monkeypatch.setattr(claude_client, "ask", ask)
+    monkeypatch.setattr(claude_client, "limits", lambda: limits(0.5))
     return answers
 
 
@@ -76,6 +81,19 @@ def test_broken_code_gets_one_repair_then_is_dropped(claude, monkeypatch):
     claude += [{"ideas": [broken, {**broken, "name": "other"}]}, {"code": CODE}, {"code": "import os"}]
     results = pipeline.run()["results"]
     assert results["my_idea"] == judge.REJECTED and results["other"].startswith("unusable")
+
+
+def test_the_share_of_the_limits_is_enforced_before_and_during_a_run(claude, monkeypatch):
+    judged(monkeypatch)
+    monkeypatch.setattr(claude_client, "limits", lambda: limits(0.95))
+    outcome = pipeline.run()
+    assert not outcome["ran"] and "kept for the owner" in outcome["reason"]
+    assert not ledger.of_kind("ai_run_started")  # the run is not used up
+    monkeypatch.setattr(claude_client, "limits", lambda: limits(0.5))
+    claude += [{"ideas": [IDEA]}, usage.LimitReached("the machine has used 18% of the weekly Claude limit")]
+    outcome = pipeline.run()
+    assert outcome["limited"] and "18%" in outcome["reason"]
+    assert ledger.of_kind("ai_run_finished")[-1]["usage"]["limits"]["seven_day"]["share"] == 0.0
 
 
 def test_an_idea_cut_short_is_finished_next_time(claude, monkeypatch):
@@ -144,7 +162,7 @@ def test_claude_never_sees_locked_numbers(claude, monkeypatch):
 
 def test_call_budget_is_a_hard_stop(monkeypatch):
     with pytest.raises(ClaudeError, match="used all"):
-        claude_client.ask("hi", {}, Budget(0))
+        claude_client.ask("hi", {}, Budget(0, usage.Meter(limits(0.0))))
 
 
 def test_an_idea_that_cannot_be_finished_does_not_block_new_ones(claude, monkeypatch):

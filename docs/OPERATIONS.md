@@ -32,7 +32,13 @@ GitHub runs a watchdog twice a day. It fails, and GitHub sends an email, when th
 ## AI use
 
 - Off switch: `enabled = false` under `[research]` in `config/settings.toml`.
-- Limits there: ideas per run, runs per week, calls per run, answer length.
+- The machine may use at most 20% of the account's weekly Claude limit and 20% of any 5-hour limit
+  (`max_share_of_limits`). This is its own share: it does not matter how much the owner has already used. Before
+  every question it reads how full both limits are and counts the rise since its run began. It stops when one
+  more question could go over. If the owner works at the same time, that is counted too, so it stops early.
+- It also stops when either limit is 90% full (`keep_free_for_owner`) and never uses paid extra usage. If Claude
+  does not report the limits, no AI is used and the dashboard turns red.
+- Other limits there: ideas per run, runs per week, calls per run, answer length.
 - After 30 ideas in a row without a survivor the search pauses. `cli resume` continues it.
 - The token lives in `~/.config/gauntlet/claude_token` (readable only by the owner), created once with
   `deploy/claude_login.sh`. It lasts a year.

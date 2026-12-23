@@ -95,6 +95,10 @@ process that has no network, can write only to its own temporary folder, and can
 the log (Landlock on Linux, `sandbox-exec` on macOS). It is told the names, rules and verdicts of earlier
 ideas, and never any number from the locked slice. Columns are shuffled, so code cannot name a coin.
 
+The machine shares a Claude subscription with its owner. It reads how full the 5-hour and weekly limits are
+before each question, counts only the rise since its own run began, and stops at 20% of either
+([`research/usage.py`](../gauntlet/research/usage.py)). If it cannot read them, it uses no AI.
+
 The trial log is a chain: each entry holds the hash of the one before. A daily copy goes to the `records`
 branch on GitHub, and the backup refuses to run if the log no longer starts with the copy it made before.
 
