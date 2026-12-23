@@ -154,6 +154,9 @@ def run(count: int | None = None) -> dict:
             if code is None:
                 results[name] = "unusable: the code could not be made to run"
                 continue
+            if earlier := judge.already_tested(strategies.Strategy(name, code, ""), ledger.read()):
+                results[name] = f"unusable: the same rules as {earlier}"
+                continue
             results[name] = judge_idea(save(name, idea, code), budget)
     except ClaudeError as e:
         note = f"stopped early: {e}"

@@ -1,7 +1,8 @@
 """The permanent log of every attempt.
 
 One JSON object per line, append-only. Each entry contains the hash of the one before it, so
-editing or deleting any line breaks the chain. The daily backup pushes it to GitHub.
+editing or deleting any line breaks the chain. A second file remembers how long the log was, so that
+cutting off its end shows too. The daily backup pushes the log to GitHub.
 """
 
 import fcntl
@@ -25,19 +26,39 @@ def _digest(entry: dict) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
 
+def _head(path: Path) -> Path:
+    return path.with_suffix(".head")
+
+
+def _complete_lines(path: Path) -> list[str]:
+    """Every entry ends with a newline. Text after the last one is a write cut short by a crash."""
+    text = path.read_text() if path.exists() else ""
+    return text[: text.rfind("\n") + 1].splitlines()
+
+
 def read(path: Path | None = None) -> list[dict]:
     """All entries, after checking that none was changed or removed."""
     path = path or config.LEDGER
-    if not path.exists():
-        return []
     entries, previous = [], GENESIS
-    for number, line in enumerate(path.read_text().splitlines(), 1):
-        entry = json.loads(line)
+    for number, line in enumerate(_complete_lines(path), 1):
+        try:
+            entry = json.loads(line)
+        except ValueError as e:
+            raise Tampered(f"{path.name} line {number} is damaged") from e
         if entry["prev"] != previous or entry["hash"] != _digest(entry):
             raise Tampered(f"{path.name} line {number} does not match the hash chain")
         previous = entry["hash"]
         entries.append(entry)
+    if _head(path).exists():
+        count, last = _head(path).read_text().split()
+        if len(entries) < int(count) or entries[int(count) - 1]["hash"] != last:
+            raise Tampered(f"{path.name} is shorter than it was")
     return entries
+
+
+def _plain(value):
+    """Numpy numbers and truth values as ordinary ones."""
+    return value.item()
 
 
 def append(kind: str, path: Path | None = None, **data) -> dict:
@@ -46,6 +67,7 @@ def append(kind: str, path: Path | None = None, **data) -> dict:
     with open(path, "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         entries = read(path)
+        f.truncate(sum(len(line.encode()) + 1 for line in _complete_lines(path)))
         entry = {
             "n": len(entries) + 1,
             "t": int(time.time() * 1000),
@@ -53,11 +75,14 @@ def append(kind: str, path: Path | None = None, **data) -> dict:
             **data,
             "prev": entries[-1]["hash"] if entries else GENESIS,
         }
-        entry = json.loads(json.dumps(entry, sort_keys=True))
+        entry = json.loads(json.dumps(entry, sort_keys=True, default=_plain))
         entry["hash"] = _digest(entry)
         f.write(json.dumps(entry, sort_keys=True) + "\n")
         f.flush()
         os.fsync(f.fileno())
+        fresh = _head(path).with_suffix(".head.new")
+        fresh.write_text(f"{entry['n']} {entry['hash']}")
+        fresh.replace(_head(path))
     return entry
 
 

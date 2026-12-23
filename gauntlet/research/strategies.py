@@ -1,5 +1,6 @@
 """Find strategies on disk. Each lives in strategies/<name>/ as strategy.py plus RULES.md."""
 
+import ast
 import hashlib
 import json
 from dataclasses import dataclass
@@ -22,8 +23,12 @@ class Strategy:
 
     @property
     def fingerprint(self) -> str:
-        """Changes when the code or any parameter changes: a changed strategy is a new one."""
-        return hashlib.sha256(self.code.encode()).hexdigest()[:16]
+        """Changes when the code or any parameter changes, but not with comments or layout."""
+        tree = ast.parse(self.code)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.FunctionDef)) and ast.get_docstring(node) is not None:
+                node.body = node.body[1:]
+        return hashlib.sha256(ast.dump(tree).encode()).hexdigest()[:16]
 
 
 def load(name: str) -> Strategy:

@@ -73,6 +73,7 @@ def test_backup_reaches_the_remote_and_only_grows(github):
     assert json.loads(saved(github, "status.json"))["ok"] is False
 
     config.LEDGER.unlink()
+    config.LEDGER.with_suffix(".head").unlink()
     ledger.append("note", x=3)
     with pytest.raises(backup.BackupError, match="no longer starts"):
         backup.run()

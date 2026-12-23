@@ -9,6 +9,12 @@ Order of play:
 Labels: rejected, passed history, paper trading, ready for a small real-money test.
 """
 
+import fcntl
+from contextlib import contextmanager
+
+import numpy as np
+
+from gauntlet import config
 from gauntlet.config import settings
 from gauntlet.data import vault
 from gauntlet.engine import costs as cost_models
@@ -28,6 +34,16 @@ class Refused(RuntimeError):
     pass
 
 
+@contextmanager
+def _one_at_a_time():
+    """Hold a lock, so that two judges can never both take the same look at the locked slice."""
+    path = config.LEDGER.with_name("judge.lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def _stamp() -> dict:
     return {"rules": thresholds.rules_hash(), "engine": thresholds.engine_hash()}
 
@@ -40,11 +56,33 @@ def _verdict(strategy: Strategy, label: str, reason: str) -> None:
     ledger.append("verdict", **_identity(strategy), **_stamp(), label=label, reason=reason)
 
 
-def require_engine_checks() -> None:
-    """Refuse to judge anything with an engine that has not passed its own checks."""
+def engine_is_proven() -> bool:
     done = [e for e in ledger.of_kind("engine_check") if e["engine"] == thresholds.engine_hash()]
-    if not done or not done[-1]["passed"]:
+    return bool(done) and done[-1]["passed"]
+
+
+def require_ready() -> None:
+    """Refuse to judge with an unproven engine, or while earlier attempts are not being counted."""
+    if not engine_is_proven():
         raise Refused("run `python -m gauntlet.engine.selfcheck` first: this engine version is unproven")
+    if not ledger.of_kind("earlier_work"):
+        raise Refused("the attempts made before this project are not in the log yet")
+
+
+def already_tested(strategy: Strategy, entries: list[dict]) -> str | None:
+    """The name under which the same code was tested before, whatever it is called now."""
+    return next((e["strategy"] for e in ledger.of_kind("trial", entries)
+                 if e["code"] == strategy.fingerprint or e["trial"] == trial_id(strategy)), None)
+
+
+def similarity(returns: np.ndarray, entries: list[dict]) -> float:
+    """Highest correlation with an earlier idea that already met the critic or the locked slice."""
+    had_a_turn = {e["trial"] for e in entries if e["kind"] in ("critic", "locked_look_opened")}
+    earlier = [np.array(e["returns"]) for e in ledger.of_kind("development_result", entries)
+               if e["trial"] in had_a_turn and len(e["returns"]) == len(returns)]
+    if returns.std() < 1e-12:
+        return 0.0
+    return max((float(np.corrcoef(returns, e)[0, 1]) for e in earlier if e.std() > 1e-12), default=0.0)
 
 
 def _failed_names(checks: list[gates.Check]) -> str:
@@ -53,24 +91,30 @@ def _failed_names(checks: list[gates.Check]) -> str:
 
 def test_development(strategy: Strategy) -> bool:
     """Development test and attacks. Returns whether the strategy is still alive."""
-    require_engine_checks()
-    identity = _identity(strategy)
-    if any(e["trial"] == identity["trial"] for e in ledger.of_kind("trial")):
-        raise Refused(f"{strategy.name} was already tested; change nothing and read the log instead")
-    history, costs = segments.development(), cost_models.load()
-    # The attempt is logged before it runs, so a crash or an unwanted result still counts.
-    ledger.append("trial", **identity, **_stamp(), params=strategy.params)
-    attempts = ledger.attempts()
-    try:
-        weights = make_weights(strategy.code, strategy.params, history, check=True)
-    except Exception as e:  # any failure of untrusted code rejects it
-        _verdict(strategy, REJECTED, f"invalid: {type(e).__name__}: {e}")
-        return False
+    with _one_at_a_time():
+        require_ready()
+        if earlier := already_tested(strategy, ledger.read()):
+            raise Refused(f"these rules were already tested as {earlier}; read the log instead")
+        history = segments.development()
+        # The attempt is logged before it runs, so a crash or an unwanted result still counts.
+        ledger.append("trial", **_identity(strategy), **_stamp(), params=strategy.params)
+        try:
+            return _develop(strategy, history)
+        except Exception as e:  # whatever goes wrong with untrusted code, it does not pass
+            _verdict(strategy, REJECTED, f"the test could not finish: {type(e).__name__}: {e}")
+            return False
+
+
+def _develop(strategy: Strategy, history: list[segments.Segment]) -> bool:
+    identity, costs, entries = _identity(strategy), cost_models.load(), ledger.read()
+    attempts = ledger.attempts(entries)
+    weights = make_weights(strategy.code, strategy.params, history, check=True)
     base = evaluate(weights, history, costs)
-    checks = gates.development(base, attempts)
+    checks = gates.development(base, attempts, similarity(base.returns, entries))
     ledger.append(
         "development_result", **identity, **_stamp(), attempts=attempts, passed=gates.passed(checks),
         checks=[c.as_dict() for c in checks], summary=base.summary(),
+        returns=[round(float(r), 6) for r in base.returns],
     )
     attack_checks, details = attacks.run(
         strategy.code, strategy.params, weights, history, costs, base, settings()["engine"]["bankroll_usd"]
@@ -95,10 +139,16 @@ def record_critic(strategy: Strategy, fatal: bool, argument: str) -> bool:
 
 def look_at_locked(strategy: Strategy) -> bool:
     """The single look at the locked slice."""
-    require_engine_checks()
+    with _one_at_a_time():
+        return _look(strategy)
+
+
+def _look(strategy: Strategy) -> bool:
+    require_ready()
     entries, identity = ledger.read(), _identity(strategy)
     mine = [e for e in entries if e.get("trial") == identity["trial"]]
-    if any(e["kind"] == "locked_look_opened" and e["strategy"] == strategy.name for e in entries):
+    if any(e["strategy"] == strategy.name or e["code"] == strategy.fingerprint
+           for e in ledger.of_kind("locked_look_opened", entries)):
         raise Refused(f"{strategy.name} has already used its one look")
     if any(e["kind"] == "verdict" and e["label"] == REJECTED for e in mine):
         raise Refused(f"{strategy.name} was rejected")
@@ -119,16 +169,17 @@ def look_at_locked(strategy: Strategy) -> bool:
     history, costs = [segments.locked()], cost_models.load()
     try:
         weights = make_weights(strategy.code, strategy.params, history, check=True)
+        base = evaluate(weights, history, costs)
+        best = attacks.best_coin(base, weights, history)
+        checks = gates.locked(
+            base,
+            attacks.without_coin(strategy.code, strategy.params, history, costs, best),
+            evaluate(weights, history, costs.times(thresholds.load()["attacks"]["cost_multiplier"])),
+            look,
+        )
     except Exception as e:  # the look is spent either way
-        _verdict(strategy, REJECTED, f"invalid on the locked slice: {type(e).__name__}: {e}")
+        _verdict(strategy, REJECTED, f"locked slice: the test could not finish: {type(e).__name__}: {e}")
         return False
-    base = evaluate(weights, history, costs)
-    checks = gates.locked(
-        base,
-        evaluate(weights, history, costs, without_coin=attacks.best_coin(base)),
-        evaluate(weights, history, costs.times(thresholds.load()["attacks"]["cost_multiplier"])),
-        look,
-    )
     ok = gates.passed(checks)
     ledger.append(
         "locked_result", **identity, **_stamp(), look=look, passed=ok,

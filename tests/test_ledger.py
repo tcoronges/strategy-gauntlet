@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from gauntlet.research import ledger
@@ -15,6 +16,8 @@ def test_chain_accepts_appends_and_counts_attempts():
     lambda lines: [lines[0].replace('"x": 1', '"x": 2'), *lines[1:]],
     lambda lines: lines[1:],
     lambda lines: [lines[0], lines[2]],
+    lambda lines: lines[:2],
+    lambda lines: [*lines[:2], lines[2][:20]],
 ])
 def test_editing_or_deleting_an_entry_is_detected(damage):
     for x in (1, 2, 3):
@@ -23,3 +26,12 @@ def test_editing_or_deleting_an_entry_is_detected(damage):
     path.write_text("\n".join(damage(path.read_text().splitlines())) + "\n")
     with pytest.raises(ledger.Tampered):
         ledger.read()
+
+
+def test_a_write_cut_short_by_a_crash_is_dropped_and_the_log_goes_on():
+    ledger.append("note", x=1)
+    with open(ledger.config.LEDGER, "a") as f:
+        f.write('{"half": ')
+    assert len(ledger.read()) == 1
+    ledger.append("note", x=np.float64(2), ok=np.bool_(True))
+    assert [e.get("x") for e in ledger.read()] == [1, 2]

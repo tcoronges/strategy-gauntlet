@@ -8,9 +8,10 @@ import argparse
 import traceback
 
 from gauntlet.data.client import single_instance
+from gauntlet.engine import selfcheck
 from gauntlet.report import backup, health, weekly
 from gauntlet.report.status import beat
-from gauntlet.research import pipeline
+from gauntlet.research import judge, pipeline
 
 
 def publish() -> None:
@@ -25,6 +26,8 @@ def publish() -> None:
 
 
 def search(count: int | None) -> None:
+    if not judge.engine_is_proven() and not selfcheck.run():
+        raise RuntimeError("the engine failed its own checks")
     result = pipeline.run(count)
     print(result)
     if result["ran"] and result["reason"]:
