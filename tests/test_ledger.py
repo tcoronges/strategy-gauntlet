@@ -35,3 +35,14 @@ def test_a_write_cut_short_by_a_crash_is_dropped_and_the_log_goes_on():
     assert len(ledger.read()) == 1
     ledger.append("note", x=np.float64(2), ok=np.bool_(True))
     assert [e.get("x") for e in ledger.read()] == [1, 2]
+
+
+def test_a_missing_head_is_only_accepted_right_after_the_first_entry():
+    head = ledger.config.LEDGER.with_suffix(".head")
+    ledger.append("note", x=1)
+    head.unlink()
+    assert len(ledger.read()) == 1
+    ledger.append("note", x=2)
+    head.unlink()
+    with pytest.raises(ledger.Tampered):
+        ledger.read()

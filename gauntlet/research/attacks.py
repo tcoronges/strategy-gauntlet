@@ -12,20 +12,23 @@ from gauntlet.engine.segments import Segment
 from gauntlet.research import thresholds
 from gauntlet.research.gates import Check, above, at_least, at_most, beats_sp500
 
+HEDGES = ("BTC", "ETH")
+REAL_CHANGE = 0.01         # share of all position size that must differ for a setting to matter
 CAPACITY_STEPS = (300, 1_000, 3_000, 10_000, 30_000, 100_000, 300_000, 1_000_000)
 
 
 def is_hedge(coin: str, weights: list[np.ndarray], segments: list[Segment]) -> bool:
-    """Whether BTC or ETH is held only to offset everything else."""
-    if coin not in ("BTC", "ETH"):
+    """Whether BTC or ETH is held only to offset the other coins. A BTC/ETH pair is not a hedge."""
+    if coin not in HEDGES:
         return False
-    own, rest = [], []
+    own, others = [], []
     for w, segment in zip(weights, segments, strict=True):
-        column = segment.panel.coins.index(coin)
-        own.append(w[:, column])
-        rest.append(np.nansum(w, axis=1) - w[:, column])
-    a, b = np.nan_to_num(np.concatenate(own)), np.nan_to_num(np.concatenate(rest))
-    return float(a @ b) <= -0.9 * float(np.linalg.norm(a) * np.linalg.norm(b))
+        names, w = segment.panel.coins, np.nan_to_num(w)
+        own.append(w[:, names.index(coin)])
+        others.append(w[:, [c not in HEDGES for c in names]].sum(axis=1))
+    a, b = np.concatenate(own), np.concatenate(others)
+    size, needed = float(np.linalg.norm(a)), float(np.linalg.norm(b))
+    return size <= 1.5 * needed and float(a @ b) <= -0.9 * size * needed
 
 
 def best_coin(e: Evaluation, weights: list[np.ndarray], segments: list[Segment]) -> str | None:
@@ -36,7 +39,7 @@ def best_coin(e: Evaluation, weights: list[np.ndarray], segments: list[Segment])
 def without_coin(
     code: str, params: dict, segments: list[Segment], costs: CostModel, coin: str | None
 ) -> Evaluation:
-    """Run the strategy again in a world without that coin, so that its hedge and its slots adjust."""
+    """Run the strategy again without being able to trade that coin, so that its hedge adjusts."""
     smaller = [s.without(coin) for s in segments]
     return evaluate(make_weights(code, params, smaller), smaller, costs)
 
@@ -70,6 +73,11 @@ def neighbours(params: dict, change: float) -> list[dict]:
     return out
 
 
+def differs(a: list[np.ndarray], b: list[np.ndarray]) -> bool:
+    moved = sum(np.abs(np.nan_to_num(x) - np.nan_to_num(y)).sum() for x, y in zip(a, b, strict=True))
+    return moved > REAL_CHANGE * sum(np.abs(np.nan_to_num(y)).sum() for y in b)
+
+
 def try_neighbours(
     code: str,
     params: dict,
@@ -78,7 +86,7 @@ def try_neighbours(
     costs: CostModel,
     change: float,
 ) -> list[dict]:
-    """Returns at nearby settings. A setting that changes no decision says nothing and is left out."""
+    """Returns at nearby settings. A setting that changes next to nothing proves nothing and is left out."""
     out = []
     for candidate in neighbours(params, change):
         name = next(k for k in params if candidate[k] != params[k])
@@ -87,7 +95,7 @@ def try_neighbours(
         except StrategyError:  # rules that break when a number moves are as fragile as rules that lose
             out.append({"setting": name, "value": candidate[name], "return": -1.0})
             continue
-        if any(not np.array_equal(a, b, equal_nan=True) for a, b in zip(nearby, weights, strict=True)):
+        if differs(nearby, weights):
             total = evaluate(nearby, segments, costs).metrics.total_return
             out.append({"setting": name, "value": candidate[name], "return": round(total, 4)})
     return out

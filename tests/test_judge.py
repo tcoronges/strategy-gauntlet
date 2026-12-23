@@ -1,6 +1,7 @@
 """The whole judging path on made-up markets where the truth is known."""
 
 import dataclasses
+import threading
 
 import numpy as np
 import pytest
@@ -136,3 +137,49 @@ def test_the_hedge_is_not_the_best_coin_and_shrinks_with_the_coin_it_hedged():
     assert base.metrics.total_return > 0.01
     without = attacks.without_coin(HEDGED, {"size": 0.1}, history, cost, "C3")
     assert without.coins == 3 and without.metrics.total_return < 0
+
+
+def test_a_btc_eth_pair_is_an_edge_and_not_a_hedge():
+    panel = dataclasses.replace(synthetic_panel(0.0, bars=50, coins=4), coins=("BTC", "ETH", "C2", "C3"))
+    history = [segments.Segment("x", panel, 6, [MARKET_DB])]
+    pair, hedged = np.zeros((50, 4)), np.zeros((50, 4))
+    pair[:, :2] = 0.1, -0.1
+    hedged[:, :] = -0.2, 0.0, 0.1, 0.1
+    assert not attacks.is_hedge("BTC", [pair], history) and not attacks.is_hedge("ETH", [pair], history)
+    assert attacks.is_hedge("BTC", [hedged], history) and not attacks.is_hedge("C2", [hedged], history)
+    assert not attacks.is_hedge("BTC", [np.where(hedged < 0, 3 * hedged, hedged)], history)
+
+
+def test_the_removed_coin_can_still_be_watched():
+    full = segments.development()[0]
+    smaller = full.without("C3")
+    column = full.panel.coins.index("C3")
+    assert not smaller.panel.alive[:, column].any()
+    assert np.array_equal(smaller.panel.close, full.panel.close, equal_nan=True)
+
+
+def started(name="s", **changed):
+    s = strategy(name)
+    ledger.append("trial", **judge._identity(s))
+    for kind in ("development_result", "attack_result"):
+        ledger.append(kind, **{**judge._identity(s), **judge._stamp(), **changed}, passed=True)
+
+
+def test_an_idea_from_before_a_rule_change_is_closed():
+    started()
+    judge.close_interrupted()
+    assert judge.labels()["s"]["label"] == judge.IN_REVIEW
+    started("old", rules="other")
+    judge.close_interrupted()
+    assert "changed" in judge.labels()["old"]["reason"]
+
+
+def test_a_test_that_is_still_running_is_not_closed():
+    ledger.append("trial", **judge._identity(strategy()))
+    with judge._one_at_a_time():
+        closing = threading.Thread(target=judge.close_interrupted)
+        closing.start()
+        closing.join(0.3)
+        assert closing.is_alive() and judge.labels()["s"]["label"] == judge.IN_REVIEW
+    closing.join(10)
+    assert "in the middle" in judge.labels()["s"]["reason"]

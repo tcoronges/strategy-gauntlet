@@ -192,8 +192,13 @@ def _look(strategy: Strategy) -> bool:
     return ok
 
 
-def close_interrupted(entries: list[dict]) -> None:
+def close_interrupted() -> None:
     """Reject whatever was cut off halfway through a test. The attempt or the look is spent either way."""
+    with _one_at_a_time():  # a test that is still running holds this lock
+        _close_interrupted(ledger.read())
+
+
+def _close_interrupted(entries: list[dict]) -> None:
     for verdict in labels(entries).values():
         mine = [e for e in entries if e.get("trial") == verdict["trial"]]
         results = [e for e in mine if e["kind"] in ("development_result", "attack_result")]
@@ -207,6 +212,8 @@ def close_interrupted(entries: list[dict]) -> None:
             reason = "the critic found a fatal flaw"
         elif any(e["kind"] == "locked_look_opened" for e in mine):
             reason = "locked slice: the machine stopped in the middle of the only look"
+        elif any(e.get(k, v) != v for e in results for k, v in _stamp().items()):
+            reason = "the engine or the thresholds changed before it reached the locked slice"
         else:
             continue
         identity = {k: mine[0][k] for k in ("strategy", "trial", "code")}

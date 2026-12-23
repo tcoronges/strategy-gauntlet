@@ -4,7 +4,7 @@ Development history is everything outside the locked slice: before it, and the m
 that earlier work had already looked at. The locked slice lives in the vault.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 
 import numpy as np
@@ -64,12 +64,10 @@ class Segment:
         return np.column_stack([self.btc, self.sp500, self.alts])
 
     def without(self, coin: str) -> "Segment":
-        """The same period in a world where one coin never existed."""
-        if coin not in self.panel.coins:
-            return self
-        keep = np.array([i for i, c in enumerate(self.panel.coins) if c != coin])
-        smaller = Segment(self.name, self.panel.columns(keep), self.first, self.benchmark_paths)
-        smaller.__dict__.update(stress=self.stress[:, keep], factors=self.factors)
+        """The same period with one coin that can be watched but not traded."""
+        alive = self.panel.alive & (np.array(self.panel.coins) != coin)
+        smaller = Segment(self.name, replace(self.panel, alive=alive), self.first, self.benchmark_paths)
+        smaller.__dict__.update(stress=self.stress, factors=self.factors)
         return smaller
 
 

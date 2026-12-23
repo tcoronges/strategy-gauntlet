@@ -51,6 +51,8 @@ def read(path: Path | None = None) -> list[dict]:
             raise Tampered(f"{path.name} line {number} does not match the hash chain")
         previous = entry["hash"]
         entries.append(entry)
+    if head is None and len(entries) > 1:
+        raise Tampered(f"{_head(path).name} is missing, so nobody can tell whether the log is complete")
     if head:
         count, last = head
         if len(entries) < int(count) or entries[int(count) - 1]["hash"] != last:
