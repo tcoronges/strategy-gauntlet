@@ -106,12 +106,12 @@ class Hyperliquid:
 
 
 @contextlib.contextmanager
-def single_instance(name: str):
+def single_instance(name: str, wait: bool = False):
     """Hold an exclusive lock so two copies of a service cannot run together."""
     VAR.mkdir(parents=True, exist_ok=True)
     with open(VAR / f"{name}.lock", "w") as f:
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         except BlockingIOError as e:
             raise SystemExit(f"{name} is already running") from e
         yield

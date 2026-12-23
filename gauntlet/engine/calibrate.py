@@ -4,26 +4,14 @@ Uses the 75th percentile of what books charged rather than the average, so the b
 overstate costs more often than it understates them. Re-running this changes the engine version.
 """
 
-import gzip
-import json
-from pathlib import Path
-
 import numpy as np
 
 from gauntlet.config import LIVE_DIR, REPO
-from gauntlet.data.recorder import CONTEXT_FIELDS
+from gauntlet.data.recorder import CONTEXT_FIELDS, read_lines
 
 SIZES = (100, 1_000, 10_000, 100_000)
 PESSIMISM = 0.75
 FLOOR_BPS = 0.5
-
-
-def read_lines(folder: Path):
-    for path in sorted(folder.glob("*.jsonl*")):
-        opener = gzip.open if path.suffix == ".gz" else open
-        with opener(path, "rt") as f:
-            for line in f:
-                yield json.loads(line)
 
 
 def day_volumes() -> dict[str, float]:

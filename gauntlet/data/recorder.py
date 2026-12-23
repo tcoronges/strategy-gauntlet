@@ -8,20 +8,24 @@ Lines go to one JSONL file per hour, compressed when the hour ends:
     var/live/books/2026-12-23T04.jsonl.gz       {"t": ms, "coin": ..., "time": ms, "bids": .., "asks": ..}
 """
 
+import contextlib
 import gzip
 import json
-import shutil
+import os
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
 from gauntlet.config import LIVE_DIR, settings
-from gauntlet.data.client import ApiError, Hyperliquid, single_instance
+from gauntlet.data.client import Hyperliquid, single_instance
 from gauntlet.report.status import beat
 
 CONTEXT_FIELDS = (
     "oraclePx", "markPx", "midPx", "premium", "funding", "openInterest", "dayNtlVlm", "impactPxs",
 )
+MIN_SHARE = 0.5            # below this share of good answers the feed counts as broken
+MAX_BOOK_AGE_MS = 60_000
 
 
 def compact_contexts(universe: list[dict], contexts: list[dict]) -> dict:
@@ -38,69 +42,100 @@ class HourlyLog:
     def __init__(self, folder: Path):
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
+        for path in folder.glob("*.jsonl"):  # a crash can leave half a line; keep it apart from the next
+            if not path.read_bytes().endswith(b"\n"):
+                with open(path, "a") as f:
+                    f.write("\n")
 
     def write(self, record: dict) -> None:
         hour = datetime.fromtimestamp(record["t"] / 1000, UTC).strftime("%Y-%m-%dT%H")
         with open(self.folder / f"{hour}.jsonl", "a") as f:
             f.write(json.dumps(record, separators=(",", ":")) + "\n")
-        self.compress_before(hour)
-
-    def compress_before(self, hour: str) -> None:
         for path in self.folder.glob("*.jsonl"):
-            if path.stem >= hour:
-                continue
-            partial = path.with_suffix(".partial")
-            with open(path, "rb") as source, gzip.open(partial, "ab") as target:
-                shutil.copyfileobj(source, target)
-            partial.rename(path.with_suffix(".jsonl.gz"))
-            path.unlink()
+            if path.stem < hour:
+                compress(path)
 
 
-def record_contexts(api: Hyperliquid, log: HourlyLog) -> list[str]:
-    """Write one snapshot of every market; returns the live coins of the main venue."""
-    live: list[str] = []
+def compress(path: Path) -> None:
+    """Replace a finished file by a compressed copy, which is checked before the original goes."""
+    target, partial = path.with_suffix(".jsonl.gz"), path.with_suffix(".partial")
+    # If the clock was set back, this hour already has a compressed file: keep it and add to it.
+    text = (gzip.decompress(target.read_bytes()) if target.exists() else b"") + path.read_bytes()
+    with open(partial, "wb") as f:
+        f.write(gzip.compress(text))
+        f.flush()
+        os.fsync(f.fileno())
+    if gzip.decompress(partial.read_bytes()) != text:
+        raise OSError(f"{partial.name} does not match its source")
+    partial.rename(target)
+    path.unlink()
+
+
+def read_lines(folder: Path) -> Iterator[dict]:
+    """Every record in a folder, oldest file first, without lines that were cut short."""
+    for path in sorted(folder.glob("*.jsonl*")):
+        opener = gzip.open if path.suffix == ".gz" else open
+        with opener(path, "rt") as f:
+            for line in f:
+                with contextlib.suppress(json.JSONDecodeError):
+                    yield json.loads(line)
+
+
+def record_contexts(api: Hyperliquid, log: HourlyLog) -> dict[str, list]:
+    """Write one snapshot of every market; returns the coins of the main venue."""
+    main: dict[str, list] = {}
     for dex in ["", *settings()["recorder"]["extra_dexes"]]:
         universe, contexts = api.contexts(dex)
         coins = compact_contexts(universe, contexts)
         log.write({"t": int(time.time() * 1000), "dex": dex, "coins": coins})
         if not dex:
-            live = list(coins)
-    return live
+            main = coins
+    return main
 
 
-def record_book(api: Hyperliquid, log: HourlyLog, coin: str) -> None:
+def record_book(api: Hyperliquid, log: HourlyLog, coin: str) -> bool:
+    """Write one order book. Returns whether it was fresh and had two sides."""
     book = api.book(coin)
     bids, asks = ([[level["px"], level["sz"]] for level in side] for side in book["levels"])
     now = int(time.time() * 1000)
     log.write({"t": now, "coin": coin, "time": book["time"], "bids": bids, "asks": asks})
+    return bool(bids and asks) and abs(now - book["time"]) < MAX_BOOK_AGE_MS
+
+
+def report_contexts(coins: dict[str, list], before: dict[str, list]) -> None:
+    """A feed that answers but never changes is as dead as one that does not answer."""
+    moving = sum(coins[c] != before.get(c) for c in coins)
+    beat("contexts", f"{len(coins)} coins, {moving} changed", ok=moving >= MIN_SHARE * max(len(coins), 1))
 
 
 def run() -> None:
     cfg = settings()["recorder"]
     api = Hyperliquid()
     contexts, books = HourlyLog(LIVE_DIR / "contexts"), HourlyLog(LIVE_DIR / "books")
-    live: list[str] = []
+    live: dict[str, list] = {}
     queue: list[str] = []
+    asked = fresh = 0
     next_context = next_books = 0.0
     while True:
-        now = time.time()
+        now = time.monotonic()  # the wall clock can jump
         try:
             if now >= next_context:
                 next_context = now + cfg["context_seconds"]
-                live = record_contexts(api, contexts)
-                beat("contexts", f"{len(live)} coins")
-            elif now >= next_books and live and not queue:
-                next_books = now + cfg["book_seconds"]
-                queue = list(live)
+                before, live = live, record_contexts(api, contexts)
+                report_contexts(live, before)
             elif queue:
-                record_book(api, books, queue.pop())
-                if not queue:
-                    beat("books", f"{len(live)} books")
+                fresh += record_book(api, books, queue.pop())
+            elif asked:
+                beat("books", f"{fresh} of {asked} books fresh", ok=fresh >= MIN_SHARE * asked)
+                asked = 0
+            elif now >= next_books and live:
+                next_books = now + cfg["book_seconds"]
+                queue, asked, fresh = list(live), len(live), 0
             else:
                 time.sleep(0.5)
-        except (ApiError, OSError, ValueError, KeyError) as e:
+        except Exception as e:  # one bad answer must not stop the recording of everything else
             print(f"recorder: {type(e).__name__}: {e}", flush=True)
-            time.sleep(5)
+            time.sleep(1)
 
 
 if __name__ == "__main__":
