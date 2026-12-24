@@ -1,0 +1,2 @@
+{"strategy":"pipeline_canary","coin":"STRK","units":270.6,"mark":0.05484,"opened":1798056513108,"side":1,"notional":15.080538000000002,"pnl":-0.24855316942500041,"costs":0.008139242100001354,"funding":-0.0009329273250000001,"last_funding":1798074000000}
+{"strategy":"pipeline_canary","coin":"HYPE","units":-0.22,"mark":68.218,"opened":1798070914212,"side":-1,"notional":14.97342,"pnl":-0.04108984687499927,"costs":0.006848038999997399,"funding":0.000188192125,"last_funding":1798074000000}

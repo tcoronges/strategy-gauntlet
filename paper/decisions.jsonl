@@ -1,0 +1,5 @@
+{"strategy":"pipeline_canary","bar":1797998400000,"made":1798013297137,"status":"on time","weights":"{\"STRK\": 0.05, \"ZEC\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798012800000,"made":1798027703173,"status":"on time","weights":"{\"STRK\": 0.05, \"ZEC\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798027200000,"made":1798042105144,"status":"on time","weights":"{\"ETH\": -0.05, \"PUMP\": 0.05}"}
+{"strategy":"pipeline_canary","bar":1798041600000,"made":1798056508577,"status":"on time","weights":"{\"ETH\": -0.05, \"STRK\": 0.05}"}
+{"strategy":"pipeline_canary","bar":1798056000000,"made":1798070909504,"status":"on time","weights":"{\"HYPE\": -0.05, \"STRK\": 0.05}"}
