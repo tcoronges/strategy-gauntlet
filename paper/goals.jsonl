@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"STRK","weight":0.05,"target_units":270.66213713861913,"decided":1798056508577,"pending":0}
-{"strategy":"pipeline_canary","coin":"HYPE","weight":-0.05,"target_units":-0.2210917016917858,"decided":1798070909504,"pending":0}
+{"strategy":"pipeline_canary","coin":"BTC","weight":0.05,"target_units":0.0003043859114399874,"decided":1798157277866,"pending":0}
+{"strategy":"pipeline_canary","coin":"PUMP","weight":-0.05,"target_units":-4674.097185542374,"decided":1798157277866,"pending":0}
