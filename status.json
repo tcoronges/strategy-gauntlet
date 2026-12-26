@@ -1,11 +1,11 @@
 {
- "t": 1798161899.3087661,
- "ok": true,
+ "t": 1798248327.336749,
+ "ok": false,
  "health": [
   {
    "name": "Live prices",
    "ok": true,
-   "detail": "last ran 1 s ago. 177 coins, 174 changed"
+   "detail": "last ran 1 s ago. 177 coins, 172 changed"
   },
   {
    "name": "Order books",
@@ -15,7 +15,7 @@
   {
    "name": "Paper trader",
    "ok": true,
-   "detail": "last ran 18 s ago. 1 active accounts"
+   "detail": "last ran 58 s ago. 1 active accounts"
   },
   {
    "name": "Paper accounts",
@@ -29,8 +29,8 @@
   },
   {
    "name": "Paper orders",
-   "ok": true,
-   "detail": "20 attempts in 24 hours, 0 refused"
+   "ok": false,
+   "detail": "46 attempts in 24 hours, 32 refused"
   },
   {
    "name": "Price history",
@@ -45,12 +45,12 @@
   {
    "name": "Daily job",
    "ok": true,
-   "detail": "last ran 1 s ago. every step finished"
+   "detail": "last ran 0 s ago. every step finished"
   },
   {
    "name": "Weekly idea search",
    "ok": true,
-   "detail": "last ran 44 h ago. tested 1 ideas"
+   "detail": "last ran 68 h ago. tested 1 ideas"
   },
   {
    "name": "Trial log",
