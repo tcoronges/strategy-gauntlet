@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-git pull --rebase --quiet || { git rebase --abort; exit 1; }
+if [ -z "${GAUNTLET_PULLED:-}" ]; then
+    git pull --rebase --quiet || { git rebase --abort; exit 1; }
+    GAUNTLET_PULLED=1 exec deploy/install.sh "$@"  # the pull may have changed this script
+fi
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip install --quiet --editable .
 
