@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from gauntlet.config import HOUR_MS, day_ms
+from gauntlet.config import HOUR_MS, day_ms, locked_range
 from gauntlet.data import backfill, client, coverage, recorder, store
 from gauntlet.data.client import ApiError
 from gauntlet.data.recorder import HourlyLog, read_lines
@@ -162,3 +162,13 @@ def test_an_answer_cut_short_is_an_api_error(monkeypatch):
     monkeypatch.setattr(client, "post_json", cut)
     with pytest.raises(ApiError):
         client.Hyperliquid(retries=1).candles("A", "4h", 0, HOUR_MS)
+
+
+def test_locked_rows_in_the_vault_are_not_missing(monkeypatch):
+    db, start, end = store.connect(), *locked_range()
+    day = 24 * HOUR_MS
+    outside = [*range(start - 50 * day, start, HOUR_MS), *range(end, end + 50 * day, HOUR_MS)]
+    db.executemany("INSERT INTO funding(coin, t) VALUES('BTC', ?)", [(t,) for t in outside])
+    for sealed, missing in ((False, (end - start) // HOUR_MS), (True, 0)):
+        monkeypatch.setattr(coverage, "is_sealed", lambda sealed=sealed: sealed)
+        assert coverage.missing_rows(db, "funding", start - 50 * day, end + 50 * day)["BTC"][1] == missing

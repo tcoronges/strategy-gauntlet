@@ -5,8 +5,9 @@
 
 import sqlite3
 
-from gauntlet.config import HOUR_MS, bar_ms, day_ms, settings
+from gauntlet.config import HOUR_MS, bar_ms, day_ms, locked_range, settings
 from gauntlet.data import store
+from gauntlet.data.vault import is_sealed
 
 MAX_MISSING = 0.01      # share of rows that may be missing between a coin's first and last
 MAX_MISSING_PER_COIN = 0.05
@@ -16,12 +17,20 @@ SOURCES = {"4h candles": ("candles", "bar='4h' AND", bar_ms()), "funding": ("fun
 
 
 def missing_rows(db: sqlite3.Connection, name: str, start: int, end: int) -> dict[str, tuple[int, int, int]]:
-    """For each coin: rows expected between its first and last, rows missing, and its last row."""
+    """For each coin: rows expected between its first and last, rows missing, and its last row.
+
+    Once the locked slice is in the vault, its rows are not expected here.
+    """
     table, only, step = SOURCES[name]
     rows = db.execute(f"SELECT coin, MIN(t), MAX(t), COUNT(*) FROM {table} "
                       f"WHERE {only} t>=? AND t<? GROUP BY coin", (start, end)).fetchall()
-    return {coin: ((last - first) // step + 1, (last - first) // step + 1 - count, last)
-            for coin, first, last, count in rows}
+    lock_start, lock_end = locked_range() if is_sealed() else (0, 0)
+    found = {}
+    for coin, first, last, count in rows:
+        locked = max(min(last, lock_end) - max(first, lock_start), 0) // step
+        expected = (last - first) // step + 1 - locked
+        found[coin] = (expected, expected - count, last)
+    return found
 
 
 def problems(db: sqlite3.Connection, start: int, end: int) -> list[str]:
