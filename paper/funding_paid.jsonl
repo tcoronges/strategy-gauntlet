@@ -180,3 +180,15 @@
 {"strategy":"pipeline_canary","coin":"XRP","t":1798351200000,"rate":-4.0053e-06,"amount":5.7892606199999995e-05}
 {"strategy":"pipeline_canary","coin":"BTC","t":1798354800000,"rate":1.25e-05,"amount":0.000185044125}
 {"strategy":"pipeline_canary","coin":"XRP","t":1798354800000,"rate":-7.7112e-06,"amount":0.00011152014552}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798358400000,"rate":1.25e-05,"amount":0.00018599512499999999}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798358400000,"rate":3.467e-07,"amount":-5.033543148e-06}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798362000000,"rate":1.011e-07,"amount":1.5181871568e-06}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798362000000,"rate":1.25e-05,"amount":-0.000186299625}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798365600000,"rate":1.135e-07,"amount":1.7005959240000003e-06}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798365600000,"rate":1.25e-05,"amount":-0.00018508425000000002}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798369200000,"rate":6.203e-07,"amount":9.284414686e-06}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798369200000,"rate":1.25e-05,"amount":-0.00018346375}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798372800000,"rate":-1.5032e-06,"amount":-2.25846720672e-05}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798372800000,"rate":1.25e-05,"amount":-0.00018250881250000001}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798376400000,"rate":1.25e-05,"amount":-0.00018947925}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798376400000,"rate":1.377e-06,"amount":2.060911836e-05}
