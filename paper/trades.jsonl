@@ -19,3 +19,9 @@
 {"id":19,"strategy":"pipeline_canary","coin":"ETH","side":1,"opened":1798186082914,"closed":1798214886656,"notional":14.84918,"pnl":-0.0935981655554583,"costs":0.014268306999999146,"funding":-0.0003698585554584}
 {"id":20,"strategy":"pipeline_canary","coin":"XMR","side":-1,"opened":1798200489635,"closed":1798214889019,"notional":14.938180000000001,"pnl":0.2060756580571926,"costs":0.015055181999998444,"funding":-0.000979159942808}
 {"id":21,"strategy":"pipeline_canary","coin":"NEAR","side":-1,"opened":1798214891278,"closed":1798243682642,"notional":14.837819999999999,"pnl":-0.2786370389250004,"costs":0.01414403499999844,"funding":0.0014969960750000001}
+{"id":22,"strategy":"pipeline_canary","coin":"LIT","side":-1,"opened":1798243684996,"closed":1798272512889,"notional":13.2385,"pnl":0.14496548256249947,"costs":0.017344675000000503,"funding":0.0013101575625}
+{"id":23,"strategy":"pipeline_canary","coin":"HYPE","side":1,"opened":1798243687272,"closed":1798301296139,"notional":14.690969999999998,"pnl":-0.05055876078749719,"costs":0.013416374999995033,"funding":-0.002912385787499999}
+{"id":24,"strategy":"pipeline_canary","coin":"STRK","side":-1,"opened":1798272515202,"closed":1798301298433,"notional":14.97496,"pnl":0.3854746382530182,"costs":0.016943462250000273,"funding":-0.0023433994969813995}
+{"id":25,"strategy":"pipeline_canary","coin":"ENA","side":-1,"opened":1798301300743,"closed":1798315687939,"notional":14.968639999999999,"pnl":0.056906111299998764,"costs":0.01460045600000116,"funding":0.0007465673}
+{"id":26,"strategy":"pipeline_canary","coin":"XMR","side":1,"opened":1798301303098,"closed":1798330078421,"notional":14.82988,"pnl":-0.0353123419008647,"costs":0.016944409000001038,"funding":0.0057620670991358}
+{"id":27,"strategy":"pipeline_canary","coin":"TAO","side":-1,"opened":1798315690291,"closed":1798330080879,"notional":15.001600000000002,"pnl":0.10009281999999971,"costs":0.016250679999999726,"funding":0.0007435}

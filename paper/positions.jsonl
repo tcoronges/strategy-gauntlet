@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"LIT","units":-5.0,"mark":2.6565,"opened":1798243684996,"side":-1,"notional":13.2385,"pnl":-0.049790854312499605,"costs":0.008707325000000252,"funding":0.0001664706875,"last_funding":1798246800000}
-{"strategy":"pipeline_canary","coin":"HYPE","units":0.21,"mark":70.049,"opened":1798243687272,"side":1,"notional":14.690969999999998,"pnl":0.012525532687502727,"costs":0.006715936499997516,"funding":-0.0001835308125,"last_funding":1798246800000}
+{"strategy":"pipeline_canary","coin":"BTC","units":-0.0003,"mark":49278.0,"opened":1798330083336,"side":-1,"notional":14.797199999999998,"pnl":0.007325924999999974,"costs":0.006808739999999999,"funding":0.000184665,"last_funding":1798333200000}
+{"strategy":"pipeline_canary","coin":"XRP","units":18.0,"mark":0.80193,"opened":1798330085692,"side":1,"notional":14.472000000000001,"pnl":-0.0437166511129803,"costs":0.00660240000000059,"funding":5.5748887019999995e-05,"last_funding":1798333200000}
