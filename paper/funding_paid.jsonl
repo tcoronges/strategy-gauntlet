@@ -176,3 +176,7 @@
 {"strategy":"pipeline_canary","coin":"XRP","t":1798344000000,"rate":-9.2499e-06,"amount":0.00013375632897}
 {"strategy":"pipeline_canary","coin":"BTC","t":1798347600000,"rate":1.25e-05,"amount":0.0001845465}
 {"strategy":"pipeline_canary","coin":"XRP","t":1798347600000,"rate":-9.7812e-06,"amount":0.000141285912768}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798351200000,"rate":9.5059e-06,"amount":0.00014045822781}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798351200000,"rate":-4.0053e-06,"amount":5.7892606199999995e-05}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798354800000,"rate":1.25e-05,"amount":0.000185044125}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798354800000,"rate":-7.7112e-06,"amount":0.00011152014552}
