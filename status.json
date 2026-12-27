@@ -1,21 +1,21 @@
 {
- "t": 1798334774.7501802,
+ "t": 1798336228.9035158,
  "ok": true,
  "health": [
   {
    "name": "Live prices",
    "ok": true,
-   "detail": "last ran 24 s ago. 177 coins, 176 changed"
+   "detail": "last ran 5 s ago. 177 coins, 171 changed"
   },
   {
    "name": "Order books",
    "ok": true,
-   "detail": "last ran 4 min ago. 177 of 177 books fresh"
+   "detail": "last ran 12 s ago. 177 of 177 books fresh"
   },
   {
    "name": "Paper trader",
    "ok": true,
-   "detail": "last ran 43 s ago. 1 active accounts"
+   "detail": "last ran 5 s ago. 1 active accounts"
   },
   {
    "name": "Paper accounts",
@@ -45,12 +45,12 @@
   {
    "name": "Daily job",
    "ok": true,
-   "detail": "last ran 0 s ago. every step finished"
+   "detail": "last ran 24 min ago. every step finished"
   },
   {
    "name": "Weekly idea search",
    "ok": true,
-   "detail": "last ran 92 h ago. tested 1 ideas"
+   "detail": "last ran 93 h ago. tested 1 ideas"
   },
   {
    "name": "Trial log",
@@ -60,7 +60,7 @@
   {
    "name": "Code matches GitHub",
    "ok": true,
-   "detail": "running 92ef5b8"
+   "detail": "running 0d87ba5"
   },
   {
    "name": "Disk space",
