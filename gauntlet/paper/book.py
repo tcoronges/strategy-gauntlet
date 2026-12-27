@@ -28,9 +28,10 @@ class Fill:
 class Refusal:
     reason: str
     age_ms: int = -1
+    hopeless: bool = False     # the order itself is too small, so trying again cannot help
 
 
-def round_size(units: float, decimals: int) -> float:
+def round_down(units: float, decimals: int) -> float:
     """Round towards zero to the venue's lot size."""
     step = 10**decimals
     return math.copysign(math.floor(abs(units) * step + 1e-9) / step, units)
@@ -63,13 +64,15 @@ def fill(
 
     levels = asks if units > 0 else bids
     depth = sum(float(x["sz"]) for x in levels)
-    wanted = round_size(units, decimals)
-    size = round_size(math.copysign(min(abs(wanted), depth * cfg["max_depth_fraction"]), units), decimals)
+    wanted = round(units, decimals)  # to the nearest lot: a coin's lot can be worth several dollars
+    size = round_down(math.copysign(min(abs(wanted), depth * cfg["max_depth_fraction"]), units), decimals)
+    minimum = settings()["costs"]["min_order_usd"]
     if size == 0:
-        return Refusal("order is smaller than one lot or than the depth allows", age)
+        return Refusal("order is smaller than one lot or than the depth allows", age, hopeless=wanted == 0)
     whole_position = closing and size == wanted
-    if abs(size) * mid < settings()["costs"]["min_order_usd"] and not whole_position:
-        return Refusal("order is below the venue's minimum", age)
+    if abs(size) * mid < minimum and not whole_position:
+        too_small = abs(wanted) * mid < minimum and not closing
+        return Refusal("order is below the venue's minimum", age, hopeless=too_small)
     left, paid = abs(size), 0.0
     for level in levels:
         take = min(left, float(level["sz"]))

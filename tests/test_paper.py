@@ -348,6 +348,29 @@ def test_orders_below_the_minimum_are_refused_unless_they_close_everything():
     assert "minimum" in fill(thin, -0.2, closing=True).reason
 
 
+def test_a_coin_with_large_lots_is_rounded_to_the_nearest_lot(trader):
+    trader.api.contexts = lambda dex="": ([{"name": "X", "szDecimals": 2}],
+                                          [{"markPx": 760.0, "oraclePx": 760.0, "dayNtlVlm": 1e7}])
+    trader.api.prices["X"] = 760.0
+    trader.look()
+    decide(trader, {"X": 0.05})  # $15 is 0.0197 coins; one lot is $7.60, below the minimum of $10
+    assert held(trader) == {"X": 0.02}
+    decide(trader, {})
+    assert held(trader) == {}
+
+
+def test_an_order_that_can_never_work_is_tried_once_per_decision(trader):
+    trader.api.contexts = lambda dex="": ([{"name": "X", "szDecimals": 0}],
+                                          [{"markPx": 9.0, "oraclePx": 9.0, "dayNtlVlm": 1e7}])
+    trader.api.prices["X"] = 9.0
+    trader.look()
+    decide(trader, {"X": 0.035})  # $10.50 is 1.17 coins; one coin is only $9
+    trader.tried.clear()
+    trader.open_positions()
+    orders = trader.db.execute("SELECT status, reason FROM orders").fetchall()
+    assert len(orders) == 1 and "minimum" in orders[0]["reason"] and not held(trader)
+
+
 def test_rounding_dust_still_closes_the_trade():
     db = records.connect()
     open_account(db)

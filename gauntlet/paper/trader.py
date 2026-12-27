@@ -359,6 +359,8 @@ class Trader:
         name, coin, now = goal["strategy"], goal["coin"], int(time.time() * 1000)
         if isinstance(result, books.Refusal):
             order = (0.0, None, None, None, 0.0, result.age_ms, "refused", result.reason)
+            if result.hopeless:
+                self.finish(name, coin)  # the next decision is a new chance
         else:
             fee = broker.apply_fill(self.db, name, coin, result, now)
             status = "partial" if result.partial else "filled"

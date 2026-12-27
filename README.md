@@ -98,6 +98,8 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
   from recent recordings. Double costs is a mandatory test for that reason.
 - **Paper is not real.** Paper orders do not move the market or lose a race to another trader, and paper
   accounts are not liquidated by the venue; the kill rules act long before that point.
+- **Backtests ignore lot sizes.** The venue trades some coins in steps worth several dollars (ZEC, PAXG and LIT
+  at the time of writing), so small paper positions there differ a little from the backtest.
 - **One venue, one kind of data.** Everything here trades Hyperliquid perps on 4-hour bars, and history starts
   in September 2024. An edge that lives in minutes is invisible to it.
 - **Few calm years.** Two years of crypto history is one market cycle at best.
