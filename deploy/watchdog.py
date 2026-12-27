@@ -8,7 +8,7 @@ import json
 import sys
 import time
 
-MAX_AGE_HOURS = 36
+MAX_AGE_HOURS = 14      # two of the six-hourly backups missed
 
 
 def problems(state: dict, now: float) -> list[str]:

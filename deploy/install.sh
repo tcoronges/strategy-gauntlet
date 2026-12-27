@@ -16,7 +16,7 @@ systemctl --user daemon-reload
 if [ "${1:-}" = "--no-start" ]; then
     exit 0
 fi
-systemctl --user enable --now gauntlet-daily.timer gauntlet-weekly.timer
+systemctl --user enable --now gauntlet-daily.timer gauntlet-weekly.timer gauntlet-backup.timer
 for name in recorder paper dashboard; do
     systemctl --user enable "gauntlet-$name.service"
     systemctl --user restart "gauntlet-$name.service"

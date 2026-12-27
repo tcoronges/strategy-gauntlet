@@ -17,6 +17,7 @@ services start by themselves after a reboot (`loginctl enable-linger` must be on
 | `gauntlet-paper` | always | marks and kill rules every minute, funding hourly, decisions every 4 hours |
 | `gauntlet-dashboard` | always | the web page |
 | `gauntlet-daily` | 01:10 UTC | data update, paper against backtest, forward tests, backup |
+| `gauntlet-backup` | 07:10, 13:10, 19:10 UTC | backup and a fresh health report, besides the daily one |
 | `gauntlet-weekly` | Sunday 05:30 UTC | idea search, weekly report |
 
 ## Look at it
@@ -27,7 +28,7 @@ services start by themselves after a reboot (`loginctl enable-linger` must be on
 - Service output: `journalctl --user -u gauntlet-paper -n 50`
 
 GitHub runs a watchdog twice a day. It fails, and GitHub sends an email, when the last backup is older than
-36 hours or reports a problem. That covers the case where the whole machine is off.
+14 hours or reports a problem. That covers the case where the whole machine is off.
 
 ## AI use
 

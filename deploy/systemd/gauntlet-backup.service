@@ -1,0 +1,12 @@
+[Unit]
+Description=Strategy Gauntlet: back up and report health to GitHub
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/strategy-gauntlet
+ExecStart=%h/strategy-gauntlet/.venv/bin/python -m gauntlet.report.backup
+MemoryMax=300M
+MemorySwapMax=200M
+OOMScoreAdjust=700
+Nice=10
+TimeoutStartSec=30min

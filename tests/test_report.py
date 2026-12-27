@@ -206,6 +206,6 @@ def test_an_empty_trial_log_is_not_healthy():
 def test_watchdog_fails_on_old_or_bad_status(watchdog):
     good = {"t": 1000 * 3600, "health": [{"name": "a", "ok": True, "detail": ""}]}
     assert watchdog.problems(good, 1010 * 3600) == []
-    assert "hours old" in watchdog.problems(good, 1040 * 3600)[0]
+    assert "hours old" in watchdog.problems(good, 1015 * 3600)[0]
     bad = {**good, "health": [{"name": "Live prices", "ok": False, "detail": "dead"}]}
     assert watchdog.problems(bad, 1010 * 3600) == ["Live prices: dead"]
