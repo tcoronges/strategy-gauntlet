@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"ETH","weight":-0.05,"target_units":-0.00943836223324846,"decided":1798358864875,"pending":0}
 {"strategy":"pipeline_canary","coin":"TAO","weight":0.05,"target_units":0.08068956980109639,"decided":1798373272156,"pending":0}
+{"strategy":"pipeline_canary","coin":"SOL","weight":-0.05,"target_units":-0.246360674560813,"decided":1798387677400,"pending":0}

@@ -192,3 +192,15 @@
 {"strategy":"pipeline_canary","coin":"STRK","t":1798372800000,"rate":1.25e-05,"amount":-0.00018250881250000001}
 {"strategy":"pipeline_canary","coin":"TAO","t":1798376400000,"rate":1.25e-05,"amount":-0.00018947925}
 {"strategy":"pipeline_canary","coin":"ETH","t":1798376400000,"rate":1.377e-06,"amount":2.060911836e-05}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798380000000,"rate":1.25e-05,"amount":-0.00018943875}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798380000000,"rate":3.9814e-06,"amount":5.9351438489199995e-05}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798383600000,"rate":1.25e-05,"amount":-0.000187261875}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798383600000,"rate":2.3918e-06,"amount":3.5844519356e-05}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798387200000,"rate":1.25e-05,"amount":-0.00018683055000000002}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798387200000,"rate":5.1903e-06,"amount":7.80094200744e-05}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798390800000,"rate":1.00286e-05,"amount":0.00015198268085499998}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798390800000,"rate":1.25e-05,"amount":-0.00018761625000000002}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798394400000,"rate":1.25e-05,"amount":0.00019040625}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798394400000,"rate":1.25e-05,"amount":-0.000186867}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798398000000,"rate":1.25e-05,"amount":0.00019100312500000002}
+{"strategy":"pipeline_canary","coin":"TAO","t":1798398000000,"rate":1.25e-05,"amount":-0.00018890212500000003}
