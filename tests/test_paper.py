@@ -135,6 +135,7 @@ def decide(trader, targets, age_ms=60_000, name="s"):
     made = trader.db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0]
     bar = int(time.time() * 1000) - bar_ms() - age_ms - 1000 * made  # every decision needs its own bar
     trader.set_goals(name, bar, targets)
+    trader.tried.clear()  # as every round does; orders made in the same millisecond look alike
     trader.close_positions()
     trader.open_positions()
 
