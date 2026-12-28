@@ -35,3 +35,4 @@
 {"id":35,"strategy":"pipeline_canary","coin":"XRP","side":1,"opened":1798402092264,"closed":1798416491728,"notional":15.29709,"pnl":-0.37644596654725726,"costs":0.013794247000001245,"funding":-0.00032171954725759996}
 {"id":36,"strategy":"pipeline_canary","coin":"NEAR","side":-1,"opened":1798416494082,"closed":1798445295292,"notional":14.93756,"pnl":0.7129552014335986,"costs":0.014137608000000643,"funding":0.0011928094336}
 {"id":37,"strategy":"pipeline_canary","coin":"BTC","side":1,"opened":1798416496345,"closed":1798445297554,"notional":15.2272,"pnl":-0.37236350103596066,"costs":0.0138536365,"funding":-0.0013898645359607}
+{"id":38,"strategy":"pipeline_canary","coin":"ETH","side":1,"opened":1798445299898,"closed":1798474107741,"notional":14.994,"pnl":0.08213934682298052,"costs":0.014517817999999108,"funding":-0.000362835177019}

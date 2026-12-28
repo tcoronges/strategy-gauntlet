@@ -240,3 +240,15 @@
 {"strategy":"pipeline_canary","coin":"XRP","t":1798459200000,"rate":-4.1952e-06,"amount":-6.41991456e-05}
 {"strategy":"pipeline_canary","coin":"ETH","t":1798462800000,"rate":3.4094e-06,"amount":-5.1300969048e-05}
 {"strategy":"pipeline_canary","coin":"XRP","t":1798462800000,"rate":-1.3433e-06,"amount":-2.05847292e-05}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798466400000,"rate":1.25e-05,"amount":-0.00018899299999999998}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798466400000,"rate":-3.9191e-06,"amount":-6.00484502e-05}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798470000000,"rate":9.5708e-06,"amount":-0.00014440499606399997}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798470000000,"rate":-2.6867e-06,"amount":-4.1052776e-05}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798473600000,"rate":1.10688e-05,"amount":-0.000166952702784}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798473600000,"rate":-3.213e-06,"amount":-4.8818322e-05}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798477200000,"rate":1.25e-05,"amount":-0.00019869250000000002}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798477200000,"rate":-1.0693e-06,"amount":-1.628469049e-05}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798480800000,"rate":1.25e-05,"amount":-0.00019789625000000004}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798480800000,"rate":1.2921e-06,"amount":1.9683851400000002e-05}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798484400000,"rate":1.25e-05,"amount":-0.00019857000000000002}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798484400000,"rate":-1.1923e-06,"amount":-1.819056341e-05}
