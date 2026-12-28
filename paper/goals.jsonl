@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"BTC","weight":0.05,"target_units":0.000305519543477353,"decided":1798416486980,"pending":0}
-{"strategy":"pipeline_canary","coin":"NEAR","weight":-0.05,"target_units":-6.83008695261097,"decided":1798416486980,"pending":0}
+{"strategy":"pipeline_canary","coin":"ETH","weight":0.05,"target_units":0.009813774584506618,"decided":1798445293005,"pending":0}
+{"strategy":"pipeline_canary","coin":"XRP","weight":-0.05,"target_units":-19.57382062406775,"decided":1798445293005,"pending":0}
