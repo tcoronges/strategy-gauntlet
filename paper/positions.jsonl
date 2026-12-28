@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"TAO","units":0.081,"mark":186.83,"opened":1798373276724,"side":1,"notional":15.04413,"pnl":0.08101374570000183,"costs":0.007984858500001196,"funding":-0.0013163958,"last_funding":1798398000000}
-{"strategy":"pipeline_canary","coin":"SOL","units":-0.25,"mark":61.096,"opened":1798387681947,"side":-1,"notional":15.196,"pnl":-0.08430480794414441,"costs":0.006963199999998821,"funding":0.000533392055855,"last_funding":1798398000000}
+{"strategy":"pipeline_canary","coin":"NEAR","units":-6.8,"mark":2.1896,"opened":1798416494082,"side":-1,"notional":14.93756,"pnl":0.0417457354999992,"costs":0.007061901999999207,"funding":0.0001876375,"last_funding":1798419600000}
+{"strategy":"pipeline_canary","coin":"BTC","units":0.00031,"mark":49056.0,"opened":1798416496345,"side":1,"notional":15.2272,"pnl":-0.026882939212500005,"costs":0.0070072400000000005,"funding":-0.0001906992125,"last_funding":1798419600000}
