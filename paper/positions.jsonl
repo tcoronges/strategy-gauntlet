@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"HYPE","units":0.22,"mark":68.776,"opened":1798502919732,"side":1,"notional":15.135780000000002,"pnl":-0.013198651675002272,"costs":0.006921101000000526,"funding":-0.001327550675,"last_funding":1798527600000}
-{"strategy":"pipeline_canary","coin":"XMR","units":-0.038,"mark":390.84,"opened":1798502922078,"side":-1,"notional":14.9644,"pnl":0.10674254107415823,"costs":0.007303979999999481,"funding":0.0009965210741568,"last_funding":1798527600000}
+{"strategy":"pipeline_canary","coin":"ONDO","units":-101.0,"mark":0.1484,"opened":1798531666570,"side":-1,"notional":15.00958,"pnl":0.015361725437498558,"costs":0.007794311000001234,"funding":0.0009360364375000001,"last_funding":1798549200000}
+{"strategy":"pipeline_canary","coin":"SOL","units":0.25,"mark":59.5544,"opened":1798531668827,"side":1,"notional":14.8525,"pnl":0.028754706665176114,"costs":0.006808625000000596,"funding":-0.000661668334825,"last_funding":1798549200000}

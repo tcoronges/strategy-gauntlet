@@ -34,3 +34,5 @@
 {"strategy":"pipeline_canary","bar":1798473600000,"made":1798488506939,"status":"on time","weights":"{\"NEAR\": -0.05, \"ZEC\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798488000000,"made":1798502912820,"status":"on time","weights":"{\"HYPE\": 0.05, \"XMR\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798502400000,"made":1798517256077,"status":"on time","weights":"{\"HYPE\": 0.05, \"XMR\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798516800000,"made":1798531659415,"status":"on time","weights":"{\"ONDO\": -0.05, \"SOL\": 0.05}"}
+{"strategy":"pipeline_canary","bar":1798531200000,"made":1798546065152,"status":"on time","weights":"{\"ONDO\": -0.05, \"SOL\": 0.05}"}

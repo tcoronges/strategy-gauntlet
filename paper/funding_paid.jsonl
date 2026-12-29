@@ -276,3 +276,15 @@
 {"strategy":"pipeline_canary","coin":"XMR","t":1798524000000,"rate":1.25e-05,"amount":0.000185972}
 {"strategy":"pipeline_canary","coin":"HYPE","t":1798527600000,"rate":1.25e-05,"amount":-0.000189580875}
 {"strategy":"pipeline_canary","coin":"XMR","t":1798527600000,"rate":1.25e-05,"amount":0.00018625225}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798531200000,"rate":1.25e-05,"amount":-0.00018738197500000003}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798531200000,"rate":1.25e-05,"amount":0.00018576205}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798534800000,"rate":1.25e-05,"amount":0.000187418125}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798534800000,"rate":6.0787e-06,"amount":-9.10210860925e-05}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798538400000,"rate":1.25e-05,"amount":0.00018754437499999998}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798538400000,"rate":1.25e-05,"amount":-0.00018695312500000003}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798542000000,"rate":1.25e-05,"amount":0.000186716175}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798542000000,"rate":1.25e-05,"amount":-0.000185703125}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798545600000,"rate":1.25e-05,"amount":0.000186660625}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798545600000,"rate":7.554e-06,"amount":-0.0001124318475}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798549200000,"rate":1.25e-05,"amount":0.0001876971375}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798549200000,"rate":5.7453e-06,"amount":-8.55591512325e-05}
