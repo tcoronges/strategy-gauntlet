@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"XRP","weight":-0.05,"target_units":-19.57382062406775,"decided":1798445293005,"pending":0}
-{"strategy":"pipeline_canary","coin":"ZEC","weight":0.05,"target_units":0.01904376128602747,"decided":1798474105346,"pending":0}
+{"strategy":"pipeline_canary","coin":"HYPE","weight":0.05,"target_units":0.2184285217176711,"decided":1798502912820,"pending":0}
+{"strategy":"pipeline_canary","coin":"XMR","weight":-0.05,"target_units":-0.038150961832074275,"decided":1798502912820,"pending":0}

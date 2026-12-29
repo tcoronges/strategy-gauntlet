@@ -31,3 +31,5 @@
 {"strategy":"pipeline_canary","bar":1798430400000,"made":1798445293005,"status":"on time","weights":"{\"ETH\": 0.05, \"XRP\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798444800000,"made":1798459698999,"status":"on time","weights":"{\"ETH\": 0.05, \"XRP\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798459200000,"made":1798474105346,"status":"on time","weights":"{\"XRP\": -0.05, \"ZEC\": 0.05}"}
+{"strategy":"pipeline_canary","bar":1798473600000,"made":1798488506939,"status":"on time","weights":"{\"NEAR\": -0.05, \"ZEC\": 0.05}"}
+{"strategy":"pipeline_canary","bar":1798488000000,"made":1798502912820,"status":"on time","weights":"{\"HYPE\": 0.05, \"XMR\": -0.05}"}
