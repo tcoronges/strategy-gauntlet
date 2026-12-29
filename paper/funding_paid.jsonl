@@ -288,3 +288,15 @@
 {"strategy":"pipeline_canary","coin":"SOL","t":1798545600000,"rate":7.554e-06,"amount":-0.0001124318475}
 {"strategy":"pipeline_canary","coin":"ONDO","t":1798549200000,"rate":1.25e-05,"amount":0.0001876971375}
 {"strategy":"pipeline_canary","coin":"SOL","t":1798549200000,"rate":5.7453e-06,"amount":-8.55591512325e-05}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798552800000,"rate":1.25e-05,"amount":0.0001860230625}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798552800000,"rate":1.7398e-06,"amount":-2.5853428e-05}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798556400000,"rate":1.25e-05,"amount":0.00018615562500000002}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798556400000,"rate":1.25e-05,"amount":-0.000186889375}
+{"strategy":"pipeline_canary","coin":"ONDO","t":1798560000000,"rate":1.25e-05,"amount":0.000184691125}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798560000000,"rate":2.5592e-06,"amount":-3.813003264e-05}
+{"strategy":"pipeline_canary","coin":"UNI","t":1798563600000,"rate":1.25e-05,"amount":0.00018979125}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798563600000,"rate":1.25e-05,"amount":-0.00018680625}
+{"strategy":"pipeline_canary","coin":"UNI","t":1798567200000,"rate":1.25e-05,"amount":0.00018736162499999998}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798567200000,"rate":1.25e-05,"amount":-0.0001860964375}
+{"strategy":"pipeline_canary","coin":"UNI","t":1798570800000,"rate":1.25e-05,"amount":0.000186883125}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798570800000,"rate":1.25e-05,"amount":-0.0001868575}

@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"ONDO","weight":-0.05,"target_units":-101.10442357748008,"decided":1798531659415,"pending":0}
-{"strategy":"pipeline_canary","coin":"SOL","weight":0.05,"target_units":0.25282911981450296,"decided":1798531659415,"pending":0}
+{"strategy":"pipeline_canary","coin":"UNI","weight":-0.05,"target_units":-3.275641476842489,"decided":1798560467748,"pending":0}
+{"strategy":"pipeline_canary","coin":"VVV","weight":0.05,"target_units":0.40843846140696316,"decided":1798560467748,"pending":0}
