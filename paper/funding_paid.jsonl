@@ -264,3 +264,15 @@
 {"strategy":"pipeline_canary","coin":"ZEC","t":1798502400000,"rate":1.25e-05,"amount":-0.00020469637499999997}
 {"strategy":"pipeline_canary","coin":"HYPE","t":1798506000000,"rate":1.25e-05,"amount":-0.00018998567500000003}
 {"strategy":"pipeline_canary","coin":"XMR","t":1798506000000,"rate":1.25e-05,"amount":0.000185725}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798509600000,"rate":1.25e-05,"amount":-0.000189916375}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798509600000,"rate":1.25e-05,"amount":0.00018594492500000002}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798513200000,"rate":1.25e-05,"amount":-0.00018954925000000004}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798513200000,"rate":1.11702e-05,"amount":0.0001661361941724}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798516800000,"rate":1.25e-05,"amount":-0.000189831125}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798516800000,"rate":-1.3557e-06,"amount":-2.0134747943999996e-05}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798520400000,"rate":1.25e-05,"amount":-0.00018977612500000002}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798520400000,"rate":7.2139e-06,"amount":0.00010662545292839999}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798524000000,"rate":1.25e-05,"amount":-0.00018891124999999997}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798524000000,"rate":1.25e-05,"amount":0.000185972}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798527600000,"rate":1.25e-05,"amount":-0.000189580875}
+{"strategy":"pipeline_canary","coin":"XMR","t":1798527600000,"rate":1.25e-05,"amount":0.00018625225}
