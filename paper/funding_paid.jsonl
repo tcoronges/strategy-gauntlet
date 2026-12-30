@@ -336,3 +336,15 @@
 {"strategy":"pipeline_canary","coin":"PUMP","t":1798632000000,"rate":1.25e-05,"amount":-0.00019798983750000002}
 {"strategy":"pipeline_canary","coin":"ZEC","t":1798635600000,"rate":1.25e-05,"amount":0.00023821250000000005}
 {"strategy":"pipeline_canary","coin":"PUMP","t":1798635600000,"rate":1.25e-05,"amount":-0.00019765511250000002}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798639200000,"rate":1.25e-05,"amount":0.0002393125}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798639200000,"rate":1.25e-05,"amount":-0.00019743196250000003}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798642800000,"rate":1.25e-05,"amount":0.00023989750000000002}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798642800000,"rate":1.25e-05,"amount":-0.0001954236125}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798646400000,"rate":1.25e-05,"amount":0.00023646250000000004}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798646400000,"rate":1.25e-05,"amount":-0.00019324790000000002}
+{"strategy":"pipeline_canary","coin":"LIT","t":1798650000000,"rate":1.25e-05,"amount":-0.0001732575}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798650000000,"rate":1.25e-05,"amount":0.00023578875}
+{"strategy":"pipeline_canary","coin":"LIT","t":1798653600000,"rate":1.25e-05,"amount":-0.00017131499999999998}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798653600000,"rate":1.25e-05,"amount":0.0002351975}
+{"strategy":"pipeline_canary","coin":"LIT","t":1798657200000,"rate":1.25e-05,"amount":-0.000173415}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798657200000,"rate":1.25e-05,"amount":0.00023566}
