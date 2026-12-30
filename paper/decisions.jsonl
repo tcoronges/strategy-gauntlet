@@ -39,3 +39,4 @@
 {"strategy":"pipeline_canary","bar":1798545600000,"made":1798560467748,"status":"on time","weights":"{\"UNI\": -0.05, \"VVV\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798560000000,"made":1798574872947,"status":"on time","weights":"{\"DOGE\": -0.05, \"PUMP\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798574400000,"made":1798589278549,"status":"on time","weights":"{\"BTC\": -0.05, \"LIT\": 0.05}"}
+{"strategy":"pipeline_canary","bar":1798588800000,"made":1798603684239,"status":"on time","weights":"{\"BTC\": -0.05, \"PUMP\": 0.05}"}
