@@ -82,8 +82,9 @@ def run(shard: tuple[int, int] = (0, 1)) -> None:
     store.save_coins(db, universe)
     db.commit()
     update_benchmark(db, int(time.time() * 1000))
-    # Keep asking for two days after a coin's last row: its last bar may still have been open.
-    old = int(time.time() * 1000) - 48 * HOUR_MS
+    # Keep asking for two weeks after a coin's last row: its last bar may still have been open,
+    # and the next few downloads may fail.
+    old = int(time.time() * 1000) - 14 * 24 * HOUR_MS
     finished = {c for c in gone if all(0 < (store.get_progress(db, k, c) or 0) < old
                                        for k in (*BARS, "funding"))}
     coins = [u["name"] for i, u in enumerate(universe) if i % shard[1] == shard[0]]

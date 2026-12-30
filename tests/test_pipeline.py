@@ -187,6 +187,18 @@ def test_an_idea_in_review_is_not_counted_as_a_failure():
     assert pipeline.failures_in_a_row(entries) == 2
 
 
+def test_an_interrupted_test_can_bring_the_search_to_its_pause(claude, monkeypatch):
+    judged(monkeypatch)
+    s = pipeline.save("stuck", {**IDEA, "title": "x"}, CODE)
+    ledger.append("trial", **judge._identity(s))
+    one = copy.deepcopy(pipeline.settings())
+    one["research"]["pause_after_failures"] = 1
+    monkeypatch.setattr(pipeline, "settings", lambda: one)
+    out = pipeline.run()  # Claude has no answers ready, so asking for ideas would fail
+    assert out["ran"] and out["reason"] == "" and out["results"] == {}
+    assert "paused" in pipeline.reason_to_pause(ledger.read())
+
+
 def test_a_full_account_skips_the_search_without_an_alarm(claude, monkeypatch):
     def used_up():
         raise usage.LimitReached("paid extra usage")

@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import subprocess
 import time
 
@@ -211,9 +212,26 @@ def test_watchdog_fails_on_old_or_bad_status(watchdog):
     assert watchdog.problems(bad, 1010 * 3600) == ["Live prices: dead"]
 
 
-def test_last_sundays_ideas_are_not_reported_again():
-    data, day = summary.collect(), 86_400_000
+def test_each_idea_is_reported_once_and_none_is_missed():
+    data, hour = summary.collect(), 3_600_000
     idea = {"title": "Old idea", "label": "rejected", "reason": "", "development": None}
-    for age, shown in ((7 * day - 600_000, False), (600_000, True)):
-        data["strategies"] = [{**idea, "tested": data["t"] - age}]
-        assert ("Old idea" in weekly.text(data)) is shown
+
+    def shown(age):
+        data["strategies"] = [{**idea, "tested": data["t"] - age * hour}]
+        return "Old idea" in weekly.text(data)
+
+    def report(age):
+        written = data["t"] - age * hour
+        file = config.REPORTS_DIR / f"{config.iso(written)[:10]}.md"
+        file.write_text("x")
+        os.utime(file, (written / 1000, written / 1000))
+
+    assert shown(167) and not shown(169)
+    config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    report(336)
+    assert shown(335)  # no report came out last week
+    report(166)
+    assert shown(165) and not shown(167)
+    report(72)
+    report(0)
+    assert shown(143) and not shown(145)  # an extra report in between does not shorten the week

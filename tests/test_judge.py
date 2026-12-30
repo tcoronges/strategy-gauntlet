@@ -221,6 +221,16 @@ def test_a_change_of_size_is_no_proof_of_robustness():
     assert [m["setting"] for m in moved] == ["size", "size"]
 
 
+def test_a_whole_number_size_is_still_a_size():
+    history, cost = segments.development(), costs.load()
+    code = ('PARAMS = {"size": 1, "coins": 20}\ndef weights(panel, p):\n'
+            '    chosen = panel.alive & (np.arange(panel.shape[1]) < p["coins"])\n'
+            '    return np.where(chosen, p["size"] / 100, 0.0)\n')
+    params = {"size": 1, "coins": 20}  # size moves to 0 and to 2
+    moved = attacks.try_neighbours(code, params, make_weights(code, params, history), history, cost, 0.25)
+    assert [m["setting"] for m in moved] == ["coins", "coins"]
+
+
 def test_never_trading_or_reversing_is_not_a_change_of_size():
     base = np.array([0.1, 0.0, -0.2])
     assert attacks.only_resizes(base * 1.25, base)

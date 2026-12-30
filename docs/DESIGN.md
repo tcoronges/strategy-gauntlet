@@ -164,5 +164,14 @@ A fourth round, on 30 December 2026, after a week of running. No verdict changed
 - An account on paid extra usage raised an alarm instead of skipping the search, and the weekly report could
   show last Sunday's ideas twice.
 
+A review of those fixes found more, now also fixed:
+
+- A size of 1 moved down to 0 counted as a losing setting, although it is only a change of size.
+- Text given to a named argument could still be turned into a hidden number. Only a few numpy words are allowed now.
+- While prices were down or frozen, equity was written over the last known moment, perhaps over yesterday's.
+- An interrupted idea could bring the search to its pause, and it still asked for new ideas.
+- A delisted coin is now asked for during two weeks, so a failed download or two loses nothing.
+- The weekly report now starts where the last one ended, so no idea is missing or shown twice.
+
 One gap is known and left open: code can still build a number out of other numbers through variables, where the
 test that moves every setting does not see it. The critic is told to look for that.

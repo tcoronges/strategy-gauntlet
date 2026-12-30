@@ -167,6 +167,8 @@ def test_array_methods_work_on_their_first_use(call):
     GOOD + "\nPARAMS = {'size': 0.2}\n",
     GOOD.replace("PARAMS =", "PARAMS = OTHER ="),
     GOOD.replace('p["size"]', "np.float64('0.0037')"),
+    GOOD.replace('p["size"]', "(lambda s: float(s))(s='0.0037')"),
+    GOOD.replace('p["size"]', "np.asarray(a='0.0037', dtype=float)"),
 ])
 def test_settings_cannot_hide_from_the_nearby_settings_attack(code):
     assert code != GOOD

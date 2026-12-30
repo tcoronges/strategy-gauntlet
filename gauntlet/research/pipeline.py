@@ -29,6 +29,13 @@ def failures_in_a_row(entries: list[dict]) -> int:
     return count
 
 
+def reason_to_pause(entries: list[dict]) -> str | None:
+    failed = failures_in_a_row(entries)
+    if failed >= settings()["research"]["pause_after_failures"]:
+        return f"paused: {failed} ideas in a row without a survivor"
+    return None
+
+
 def reason_not_to_run(entries: list[dict]) -> str | None:
     cfg = settings()["research"]
     if not cfg["enabled"]:
@@ -37,10 +44,7 @@ def reason_not_to_run(entries: list[dict]) -> str | None:
     recent = [e for e in ledger.of_kind("ai_run_started", entries) if e["t"] > week_ago]
     if len(recent) >= cfg["max_runs_per_week"]:
         return "the weekly limit on runs has been reached"
-    failed = failures_in_a_row(entries)
-    if failed >= cfg["pause_after_failures"]:
-        return f"paused: {failed} ideas in a row without a survivor"
-    return None
+    return reason_to_pause(entries)
 
 
 def history_for_prompt(entries: list[dict]) -> list[dict]:
@@ -163,6 +167,8 @@ def attempt(step):
 def search(count: int, budget: Budget, results: dict[str, str]) -> None:
     for name in unfinished():
         results[name] = attempt(lambda name=name: finish(strategies.load(name), budget))
+    if reason_to_pause(ledger.read()):
+        return  # finishing those brought the count to the limit
     example = (strategies.FOLDER / "premium_snapback" / "strategy.py").read_text()
     prompt = prompts.ideas(count, history_for_prompt(ledger.read()), example)
     for idea in claude_client.ask(prompt, prompts.IDEAS, budget)["ideas"][:count]:

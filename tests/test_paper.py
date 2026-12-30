@@ -344,6 +344,16 @@ def test_a_frozen_feed_is_noticed(trader, monkeypatch):
     trader.look()
 
 
+def test_no_equity_is_logged_at_old_prices(trader, monkeypatch):
+    before = [tuple(r) for r in trader.db.execute("SELECT * FROM equity")]
+    trader.next_equity = 0.0
+    monkeypatch.setattr(traders.live, "snapshot", lambda api: 1 / 0)
+    trader.db.execute("UPDATE accounts SET cash=cash-3")  # such as funding paid after midnight
+    trader.db.commit()
+    assert trader.round() and not trader.fresh
+    assert [tuple(r) for r in trader.db.execute("SELECT * FROM equity")] == before
+
+
 def test_orders_below_the_minimum_are_refused_unless_they_close_everything():
     thin = make_book([(99.9, 0.3)], [(100.1, 0.3)])
     assert "minimum" in fill(thin, 0.2).reason

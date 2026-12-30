@@ -118,7 +118,10 @@ def try_neighbours(
             total = evaluate(nearby, segments, costs).metrics.total_return
             row = {"setting": name, "value": candidate[name], "return": round(total, 4)}
             (resized if only_resizes(now, base) else out).append(row)
-    return out or resized
+    # Size 1 moved down to 0 trades nothing, but it is still a change of size if moving it up is one.
+    sizes = {row["setting"] for row in resized}
+    fair = [row for row in out if not (row["setting"] in sizes and row["value"] == 0)]
+    return fair or resized
 
 
 def knife_edges(moved: list[dict]) -> int:

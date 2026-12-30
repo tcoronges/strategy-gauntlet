@@ -71,6 +71,7 @@ ALLOWED_NODES = (
 PLAIN_NUMBERS = {0, 0.5, 1, 2, 4, 6, 24, 100}
 ARITHMETIC = (ast.Constant, ast.BinOp, ast.UnaryOp, ast.operator, ast.unaryop)
 SLOW = (ast.Pow, ast.LShift)  # could take for ever to work out
+OPTIONS = {"stable", "left", "right", "same", "valid", "full", "ij", "xy"}  # text that numpy options need
 SMALLEST_CHOICE = 1e-6     # below this a number only avoids dividing by zero
 
 
@@ -181,8 +182,11 @@ def _require_plain_strings(tree: ast.AST) -> None:
             allowed |= {id(n) for n in ast.walk(node)}
         elif isinstance(node, ast.Subscript):
             allowed.add(id(node.slice))
-        elif isinstance(node, (ast.keyword, ast.Expr)):
+        elif isinstance(node, ast.Expr):
             allowed.add(id(node.value))
+        elif isinstance(node, ast.keyword):
+            if getattr(node.value, "value", None) in OPTIONS:
+                allowed.add(id(node.value))
         elif isinstance(node, ast.arguments) and node.kwarg:
             raise UnsafeCode("** arguments are not allowed")
     for node in ast.walk(tree):

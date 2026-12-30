@@ -49,6 +49,7 @@ class Trader:
     def __init__(self, db: sqlite3.Connection, api: Hyperliquid):
         self.db, self.api = db, api
         self.market: live.Snapshot | None = None
+        self.fresh = False                                # whether the last look at the market worked
         self.moved = 0.0                                  # when any price last changed
         self.next_equity = 0.0
         self.refreshing: tuple[int, list[str]] = (0, [])  # bar, coins still to download
@@ -62,19 +63,21 @@ class Trader:
 
     def look(self) -> None:
         """Fetch the state of every market."""
+        self.fresh = False
         fresh = live.snapshot(self.api)
         if self.market is None or fresh.mark != self.market.mark:
             self.moved = time.monotonic()
         if time.monotonic() - self.moved > FROZEN_SECONDS:
-            raise FrozenFeed("no price has changed for minutes")  # and no equity is logged as if it were new
-        self.market = fresh
+            raise FrozenFeed("no price has changed for minutes")
+        self.market, self.fresh = fresh, True
 
     def mark(self) -> None:
         """Mark every account to the venue's mark price and stop any that broke a kill rule."""
         for account in records.accounts(self.db):
             with self.only("mark", account["strategy"]), records.writing(self.db):
                 self.mark_account(account["strategy"])
-        if time.monotonic() >= self.next_equity:
+        # Equity at old prices would be written over an earlier moment, perhaps over yesterday's last one.
+        if self.fresh and time.monotonic() >= self.next_equity:
             self.next_equity = time.monotonic() + EQUITY_SECONDS
             self.log_equity(self.market.t)
 
@@ -392,13 +395,11 @@ class Trader:
     def round(self) -> list[str]:
         """Do everything once. Closing comes before anything that can take long or go wrong."""
         self.errors, self.pause, self.tried = [], MARK_SECONDS, set()
-        fresh = False
         with self.only("prices"):
             self.look()
-            fresh = True
         if self.market:
             steps = [self.mark, self.close_positions, self.settle_funding]
-            if fresh:
+            if self.fresh:
                 steps += [self.decide, self.close_positions, self.open_positions]
             for step in steps:
                 with self.only(step.__name__.replace("_", " ")):

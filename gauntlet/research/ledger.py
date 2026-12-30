@@ -54,7 +54,7 @@ def read(path: Path | None = None) -> list[dict]:
     if head is None and len(entries) > 1:
         raise Tampered(f"{_head(path).name} is missing, so nobody can tell whether the log is complete")
     if head is not None:
-        if len(head) != 2 or not head[0].isdigit() or int(head[0]) < 1:
+        if len(head) != 2 or not head[0].isdecimal() or int(head[0]) < 1:
             raise Tampered(f"{_head(path).name} is damaged, so nobody can tell whether the log is complete")
         count, last = head
         if len(entries) < int(count) or entries[int(count) - 1]["hash"] != last:

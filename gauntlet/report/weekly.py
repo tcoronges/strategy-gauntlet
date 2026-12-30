@@ -55,8 +55,16 @@ def account_lines(a: dict) -> list[str]:
     return [line]
 
 
+def last_report(now: int) -> int:
+    """When the report before today's was written, so that each idea is shown once and none is missed."""
+    today = iso(now)[:10]
+    earlier = [f for f in REPORTS_DIR.glob("*.md") if f.stem < today]
+    written = int(max(earlier).stat().st_mtime * 1000) if earlier else now - 7 * DAY_MS
+    return min(written, now - 6 * DAY_MS)
+
+
 def text(data: dict) -> str:
-    week_ago = data["t"] - 6 * DAY_MS  # a full 7 would show last Sunday's ideas a second time
+    week_ago = last_report(data["t"])
     new = [s for s in data["strategies"] if s["tested"] > week_ago]
     broken = [h for h in data["health"] if not h["ok"]]
     out = [f"# Week to {iso(data['t'])[:10]}", ""]

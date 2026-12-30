@@ -178,7 +178,7 @@ def test_locked_rows_in_the_vault_are_not_missing(monkeypatch):
 def test_a_delisted_coin_is_asked_for_until_its_last_bar_is_surely_in(monkeypatch):
     now, asked = int(time.time() * 1000), []
     db = store.connect()
-    for coin, age in (("NEW", 5), ("OLD", 72)):
+    for coin, age in (("NEW", 72), ("OLD", 24 * 15)):
         for kind in (*backfill.BARS, "funding"):
             store.set_progress(db, kind, coin, now - age * HOUR_MS)
     universe = [{"name": c, "isDelisted": True, "maxLeverage": 3, "szDecimals": 1} for c in ("NEW", "OLD")]
