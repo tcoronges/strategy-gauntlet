@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"UNI","units":-3.3,"mark":4.53251,"opened":1798560474653,"side":-1,"notional":15.14667,"pnl":0.18313503449999927,"costs":0.006981001499999615,"funding":0.000564036,"last_funding":1798570800000}
-{"strategy":"pipeline_canary","coin":"VVV","units":0.41,"mark":36.566,"opened":1798560476913,"side":1,"notional":15.082669999999998,"pnl":-0.09795696168749869,"costs":0.008837201500001049,"funding":-0.0005597601875,"last_funding":1798570800000}
+{"strategy":"pipeline_canary","coin":"LIT","units":7.0,"mark":2.2075,"opened":1798589285552,"side":1,"notional":15.4084,"pnl":0.036973203749999795,"costs":0.009383780000000508,"funding":-0.00019301625000000004,"last_funding":1798592400000}
+{"strategy":"pipeline_canary","coin":"BTC","units":-0.00031,"mark":48105.0,"opened":1798589287861,"side":-1,"notional":14.91906,"pnl":-1.7067825000002942e-05,"costs":0.006868576999999999,"funding":0.00018650917500000002,"last_funding":1798592400000}

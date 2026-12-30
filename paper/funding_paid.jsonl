@@ -300,3 +300,15 @@
 {"strategy":"pipeline_canary","coin":"VVV","t":1798567200000,"rate":1.25e-05,"amount":-0.0001860964375}
 {"strategy":"pipeline_canary","coin":"UNI","t":1798570800000,"rate":1.25e-05,"amount":0.000186883125}
 {"strategy":"pipeline_canary","coin":"VVV","t":1798570800000,"rate":1.25e-05,"amount":-0.0001868575}
+{"strategy":"pipeline_canary","coin":"UNI","t":1798574400000,"rate":1.25e-05,"amount":0.00018665625000000003}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798574400000,"rate":1.25e-05,"amount":-0.00018650028750000002}
+{"strategy":"pipeline_canary","coin":"DOGE","t":1798578000000,"rate":1.2968e-06,"amount":1.9563712836e-05}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798578000000,"rate":5.4634e-06,"amount":-8.15676987828e-05}
+{"strategy":"pipeline_canary","coin":"DOGE","t":1798581600000,"rate":1.5791e-06,"amount":2.3915477395500004e-05}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798581600000,"rate":1.25e-05,"amount":-0.000189074925}
+{"strategy":"pipeline_canary","coin":"DOGE","t":1798585200000,"rate":4.1227e-06,"amount":6.245718583410001e-05}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798585200000,"rate":1.25e-05,"amount":-0.000189743625}
+{"strategy":"pipeline_canary","coin":"DOGE","t":1798588800000,"rate":1.551e-07,"amount":2.3462008020000002e-06}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798588800000,"rate":1.25e-05,"amount":-0.00019024515000000002}
+{"strategy":"pipeline_canary","coin":"LIT","t":1798592400000,"rate":1.25e-05,"amount":-0.00019301625000000004}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798592400000,"rate":1.25e-05,"amount":0.00018650917500000002}

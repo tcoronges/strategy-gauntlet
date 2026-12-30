@@ -43,3 +43,7 @@
 {"id":43,"strategy":"pipeline_canary","coin":"XMR","side":-1,"opened":1798502922078,"closed":1798531664305,"notional":14.9644,"pnl":0.09302169012415828,"costs":0.014940592999998618,"funding":0.0011822831241568}
 {"id":44,"strategy":"pipeline_canary","coin":"ONDO","side":-1,"opened":1798531666570,"closed":1798560470010,"notional":15.00958,"pnl":0.2971533477499977,"costs":0.01491455850000174,"funding":0.00149290625}
 {"id":45,"strategy":"pipeline_canary","coin":"SOL","side":1,"opened":1798531668827,"closed":1798560472373,"notional":14.8525,"pnl":0.0012132338295361604,"costs":0.013624224999999417,"funding":-0.000912541170465}
+{"id":46,"strategy":"pipeline_canary","coin":"UNI","side":-1,"opened":1798560474653,"closed":1798574875209,"notional":15.14667,"pnl":0.19478209574999952,"costs":0.014198596500001392,"funding":0.0007506922499999999}
+{"id":47,"strategy":"pipeline_canary","coin":"VVV","side":1,"opened":1798560476913,"closed":1798574877481,"notional":15.082669999999998,"pnl":-0.14054383747500013,"costs":0.01823257700000212,"funding":-0.0007462604749999999}
+{"id":48,"strategy":"pipeline_canary","coin":"DOGE","side":-1,"opened":1798574879824,"closed":1798589280813,"notional":15.056715,"pnl":-0.08312510387313171,"costs":0.014399886450000818,"funding":0.00010828257686760001}
+{"id":49,"strategy":"pipeline_canary","coin":"PUMP","side":1,"opened":1798574882076,"closed":1798589283136,"notional":15.04575,"pnl":0.18187192520121817,"costs":0.01808744339999866,"funding":-0.0006506313987828}
