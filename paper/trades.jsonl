@@ -48,3 +48,5 @@
 {"id":48,"strategy":"pipeline_canary","coin":"DOGE","side":-1,"opened":1798574879824,"closed":1798589280813,"notional":15.056715,"pnl":-0.08312510387313171,"costs":0.014399886450000818,"funding":0.00010828257686760001}
 {"id":49,"strategy":"pipeline_canary","coin":"PUMP","side":1,"opened":1798574882076,"closed":1798589283136,"notional":15.04575,"pnl":0.18187192520121817,"costs":0.01808744339999866,"funding":-0.0006506313987828}
 {"id":50,"strategy":"pipeline_canary","coin":"LIT","side":1,"opened":1798589285552,"closed":1798603686498,"notional":15.4084,"pnl":-0.5623632988510266,"costs":0.017470600000003462,"funding":5.7301148974999924e-05}
+{"id":51,"strategy":"pipeline_canary","coin":"BTC","side":-1,"opened":1798589287861,"closed":1798618090274,"notional":14.91906,"pnl":-0.16451842483749995,"costs":0.013805788000000001,"funding":0.0014973631625}
+{"id":52,"strategy":"pipeline_canary","coin":"HYPE","side":-1,"opened":1798618092532,"closed":1798632494039,"notional":14.881229999999999,"pnl":-0.08766133462500177,"costs":0.013656848000001097,"funding":0.0007455133750000002}
