@@ -67,3 +67,9 @@ def test_a_late_look_can_still_be_passed():
     limit = 0.10 / (30 * 31)
     assert stats.p_value_positive(returns) > limit
     assert stats.p_value_positive(returns, stats.draws_for(limit)) <= limit
+
+
+def test_a_lost_bankroll_stays_lost():
+    for path in ([300, 0, 0, 0], [300, -60, -60, -60], [300, -60, -60], [300, -60, 40]):
+        returns = stats.daily_returns(np.array(path, dtype=float), 300.0)
+        assert np.prod(1 + returns) - 1 == -1 and np.all(np.abs(returns) <= 1)

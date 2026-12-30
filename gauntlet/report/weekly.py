@@ -56,7 +56,7 @@ def account_lines(a: dict) -> list[str]:
 
 
 def text(data: dict) -> str:
-    week_ago = data["t"] - 7 * DAY_MS
+    week_ago = data["t"] - 6 * DAY_MS  # a full 7 would show last Sunday's ideas a second time
     new = [s for s in data["strategies"] if s["tested"] > week_ago]
     broken = [h for h in data["health"] if not h["ok"]]
     out = [f"# Week to {iso(data['t'])[:10]}", ""]

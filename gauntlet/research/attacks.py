@@ -84,8 +84,12 @@ def differs(a: np.ndarray, b: np.ndarray) -> bool:
 
 
 def only_resizes(a: np.ndarray, b: np.ndarray) -> bool:
-    """Whether a is b times one number: the same decisions with more or less money."""
-    return not differs(a, b * float(a @ b) / max(float(b @ b), 1e-12))
+    """Whether a is b times one number above zero: the same decisions with more or less money.
+
+    Never trading, or doing the opposite, is a different decision.
+    """
+    scale = float(a @ b) / max(float(b @ b), 1e-12)
+    return scale > 0 and not differs(a, b * scale)
 
 
 def try_neighbours(

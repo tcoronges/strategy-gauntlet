@@ -56,8 +56,10 @@ def day_ends(t_end: np.ndarray) -> np.ndarray:
 
 
 def daily_returns(values: np.ndarray, start_value: float) -> np.ndarray:
-    path = np.concatenate([[start_value], values])
-    return path[1:] / np.maximum(path[:-1], 1e-9) - 1
+    """A bankroll at or below zero is lost for good: nothing after that is a return."""
+    path = np.maximum(np.concatenate([[start_value], values]), 0.0)
+    ruined = np.minimum.accumulate(path[:-1]) <= 0
+    return np.where(ruined, 0.0, path[1:] / np.where(ruined, 1.0, path[:-1]) - 1)
 
 
 def with_unseen_disaster(x: np.ndarray) -> np.ndarray:

@@ -33,7 +33,7 @@ def account_with(daily, trades=60, trade_return=0.01, days_off=()):
              for k in range(144 if d < days else 1)]
     db.executemany("INSERT INTO equity VALUES('s',?,?,0,0)", marks)
     db.executemany("INSERT INTO trades(strategy,coin,side,opened,closed,notional,pnl,costs,funding) "
-                   "VALUES('s','X',1,0,1,60,?,0,0)", [(60 * trade_return,)] * trades)
+                   "VALUES('s','X',1,0,?,60,?,0,0)", [(START + DAY_MS, 60 * trade_return)] * trades)
     db.commit()
     ledger.append("verdict", strategy="s", trial="t", label=judge.PAPER, reason="")
     return db, records.accounts(db)[0]
@@ -94,3 +94,13 @@ def test_an_account_killed_during_the_judgement_stays_rejected(monkeypatch):
 
     monkeypatch.setattr(forward, "measure", killed_meanwhile)
     assert forward.decide(db, account) is None
+
+
+def test_trades_outside_the_judged_days_do_not_count():
+    db, account = account_with(good(121))
+    before = forward.measure(db, account)
+    for closed in (START - 1, START + 121 * DAY_MS):
+        db.execute("INSERT INTO trades(strategy,coin,side,opened,closed,notional,pnl,costs,funding) "
+                   "VALUES('s','X',1,0,?,60,1000,0,0)", (closed,))
+    after = forward.measure(db, account)
+    assert (after.round_trips, after.without_best) == (before.round_trips, before.without_best)

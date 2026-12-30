@@ -1,6 +1,7 @@
 import gzip
 import http.client
 import json
+import time
 
 import pytest
 
@@ -172,3 +173,20 @@ def test_locked_rows_in_the_vault_are_not_missing(monkeypatch):
     for sealed, missing in ((False, (end - start) // HOUR_MS), (True, 0)):
         monkeypatch.setattr(coverage, "is_sealed", lambda sealed=sealed: sealed)
         assert coverage.missing_rows(db, "funding", start - 50 * day, end + 50 * day)["BTC"][1] == missing
+
+
+def test_a_delisted_coin_is_asked_for_until_its_last_bar_is_surely_in(monkeypatch):
+    now, asked = int(time.time() * 1000), []
+    db = store.connect()
+    for coin, age in (("NEW", 5), ("OLD", 72)):
+        for kind in (*backfill.BARS, "funding"):
+            store.set_progress(db, kind, coin, now - age * HOUR_MS)
+    universe = [{"name": c, "isDelisted": True, "maxLeverage": 3, "szDecimals": 1} for c in ("NEW", "OLD")]
+    store.save_coins(db, universe)
+    db.commit()
+    monkeypatch.setattr(backfill, "Hyperliquid",
+                        lambda **k: type("Venue", (), {"contexts": lambda self: (universe, [])})())
+    monkeypatch.setattr(backfill, "update_benchmark", lambda *a: None)
+    monkeypatch.setattr(backfill, "each", lambda coins, *a: asked.append(coins))
+    backfill.run()
+    assert asked == [["NEW"]] * 4

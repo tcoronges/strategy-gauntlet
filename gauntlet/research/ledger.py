@@ -53,7 +53,9 @@ def read(path: Path | None = None) -> list[dict]:
         entries.append(entry)
     if head is None and len(entries) > 1:
         raise Tampered(f"{_head(path).name} is missing, so nobody can tell whether the log is complete")
-    if head:
+    if head is not None:
+        if len(head) != 2 or not head[0].isdigit() or int(head[0]) < 1:
+            raise Tampered(f"{_head(path).name} is damaged, so nobody can tell whether the log is complete")
         count, last = head
         if len(entries) < int(count) or entries[int(count) - 1]["hash"] != last:
             raise Tampered(f"{path.name} is shorter than it was")
@@ -85,7 +87,10 @@ def append(kind: str, path: Path | None = None, **data) -> dict:
         f.flush()
         os.fsync(f.fileno())
         fresh = _head(path).with_suffix(".head.new")
-        fresh.write_text(f"{entry['n']} {entry['hash']}")
+        with open(fresh, "w") as h:
+            h.write(f"{entry['n']} {entry['hash']}")
+            h.flush()
+            os.fsync(h.fileno())
         fresh.replace(_head(path))
     return entry
 

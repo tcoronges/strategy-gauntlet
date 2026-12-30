@@ -150,5 +150,19 @@ A third round, on the fixes of the second:
 - A failing extra market kept order books from being recorded, and a search in which nothing could be tested
   looked like a success.
 
+A fourth round, on 30 December 2026, after a week of running. No verdict changed:
+
+- Code could read `PARAMS` directly, or set it twice, and the test that moves every setting missed those numbers.
+- A nearby setting that stopped the strategy from trading was dropped as a change of size, not counted as a failure.
+- A bankroll below zero could show up as a huge gain in the tests with late entry or double costs.
+- An empty `ledger.head`, as a power cut can leave behind, turned off the check for a shortened log.
+- An idea still in review counted as a failure and could pause the search before it was finished.
+- A frozen price feed was logged as new equity, so a dead day counted as a watched one.
+- The forward test compared trades from before its first midnight with returns from after it.
+- A coin delisted shortly before the daily download could lose its last bar.
+- Any commit, even to a test, turned the machine red until it was installed. Now only code that it runs does.
+- An account on paid extra usage raised an alarm instead of skipping the search, and the weekly report could
+  show last Sunday's ideas twice.
+
 One gap is known and left open: code can still build a number out of other numbers through variables, where the
 test that moves every setting does not see it. The critic is told to look for that.

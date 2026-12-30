@@ -102,7 +102,8 @@ def measure(db: sqlite3.Connection, account: sqlite3.Row) -> Forward | None:
         factors = market_returns(ends)
     returns, sp500 = _daily(equity), factors[:, 1]
     alpha = stats.market_adjusted(returns, factors)[0]
-    trades = db.execute("SELECT pnl,notional FROM trades WHERE strategy=?", (account["strategy"],)).fetchall()
+    trades = db.execute("SELECT pnl,notional FROM trades WHERE strategy=? AND closed>=? AND closed<?",
+                        (account["strategy"], int(ends[0]), int(ends[-1]))).fetchall()  # the same days
     per_trade = [t["pnl"] / t["notional"] for t in trades if t["notional"] > 0]
     rule, expected = thresholds.load()["forward"], records.expected(account)
     best = sum(sorted((t["pnl"] for t in trades), reverse=True)[: rule["best_trades_removed"]])

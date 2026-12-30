@@ -160,3 +160,19 @@ def test_the_names_of_settings_cannot_carry_numbers():
                                   "min(axis=1)", "max()", "prod()", "clip(0, 1)", "round(2)", "argsort()"])
 def test_array_methods_work_on_their_first_use(call):
     run_strategy(body(f"x = panel.close.{call}"), {"a": 1}, make_panel(np.ones((5, 3))))
+
+
+@pytest.mark.parametrize("code", [
+    GOOD.replace('p["size"]', 'PARAMS["size"]'),
+    GOOD + "\nPARAMS = {'size': 0.2}\n",
+    GOOD.replace("PARAMS =", "PARAMS = OTHER ="),
+    GOOD.replace('p["size"]', "np.float64('0.0037')"),
+])
+def test_settings_cannot_hide_from_the_nearby_settings_attack(code):
+    assert code != GOOD
+    with pytest.raises(UnsafeCode):
+        check_code(code)
+
+
+def test_an_unused_loop_variable_is_fine():
+    check_code(body("for _ in range(2):\n        pass"))

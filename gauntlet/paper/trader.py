@@ -65,9 +65,9 @@ class Trader:
         fresh = live.snapshot(self.api)
         if self.market is None or fresh.mark != self.market.mark:
             self.moved = time.monotonic()
-        self.market = fresh
         if time.monotonic() - self.moved > FROZEN_SECONDS:
-            raise FrozenFeed("no price has changed for minutes")
+            raise FrozenFeed("no price has changed for minutes")  # and no equity is logged as if it were new
+        self.market = fresh
 
     def mark(self) -> None:
         """Mark every account to the venue's mark price and stop any that broke a kill rule."""

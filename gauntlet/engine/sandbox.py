@@ -115,6 +115,8 @@ class Settings:
 def check_code(code: str) -> ast.Module:
     """Raise UnsafeCode unless every construct in the file is on the allow-list."""
     tree = ast.parse(code)
+    # Settings read past p, or set a second time, would escape the "nearby settings" attack.
+    the_params = next((id(n.targets[0]) for n in tree.body if _sets_params(n)), None)
     for node in ast.walk(tree):
         where = f"line {getattr(node, 'lineno', '?')}"
         if not isinstance(node, ALLOWED_NODES):
@@ -123,8 +125,10 @@ def check_code(code: str) -> ast.Module:
             raise UnsafeCode(f"{where}: attribute .{node.attr} is not allowed")
         if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
             raise UnsafeCode(f"{where}: attributes cannot be assigned")
-        if isinstance(node, ast.Name) and node.id.startswith("_"):
+        if isinstance(node, ast.Name) and node.id.startswith("_") and node.id != "_":
             raise UnsafeCode(f"{where}: name {node.id} is not allowed")
+        if isinstance(node, ast.Name) and node.id == "PARAMS" and id(node) != the_params:
+            raise UnsafeCode(f'{where}: PARAMS is written once and only read as p["name"]')
     for node in tree.body:
         docstring = isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
         if not (docstring or isinstance(node, (ast.FunctionDef, ast.Assign))):
@@ -134,10 +138,15 @@ def check_code(code: str) -> ast.Module:
         raise UnsafeCode("the file must define weights(panel, p)")
     read_params(code)
     for node in tree.body:
-        if not (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PARAMS"):
+        if not _sets_params(node):
             _require_plain_numbers(node)
             _require_plain_strings(node)
     return tree
+
+
+def _sets_params(node: ast.AST) -> bool:
+    return (isinstance(node, ast.Assign) and len(node.targets) == 1
+            and getattr(node.targets[0], "id", "") == "PARAMS")
 
 
 def _require_plain_numbers(tree: ast.AST) -> None:
@@ -174,8 +183,6 @@ def _require_plain_strings(tree: ast.AST) -> None:
             allowed.add(id(node.slice))
         elif isinstance(node, (ast.keyword, ast.Expr)):
             allowed.add(id(node.value))
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            allowed |= {id(a) for a in node.args}
         elif isinstance(node, ast.arguments) and node.kwarg:
             raise UnsafeCode("** arguments are not allowed")
     for node in ast.walk(tree):
@@ -187,7 +194,7 @@ def _require_plain_strings(tree: ast.AST) -> None:
 def read_params(code: str) -> dict[str, float]:
     """The PARAMS dict, read without running the code."""
     for node in ast.parse(code).body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PARAMS":
+        if _sets_params(node):
             try:
                 params = ast.literal_eval(node.value)
             except (ValueError, TypeError) as e:

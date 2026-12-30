@@ -219,3 +219,9 @@ def test_a_change_of_size_is_no_proof_of_robustness():
     weights = make_weights(FOLLOW_PREMIUM, params, history)
     moved = attacks.try_neighbours(FOLLOW_PREMIUM, params, weights, history, cost, 0.25)
     assert [m["setting"] for m in moved] == ["size", "size"]
+
+
+def test_never_trading_or_reversing_is_not_a_change_of_size():
+    base = np.array([0.1, 0.0, -0.2])
+    assert attacks.only_resizes(base * 1.25, base)
+    assert not attacks.only_resizes(base * 0, base) and not attacks.only_resizes(-base, base)

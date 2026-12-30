@@ -143,7 +143,9 @@ def test_runs_are_limited_paused_and_switched_off(claude, monkeypatch):
     claude += [{"ideas": []}]
     assert pipeline.run()["ran"]
     assert "weekly limit" in pipeline.run()["reason"]
-    failures = [{"kind": "trial"}] * 30
+    idea = {"strategy": "s", "trial": "x", "t": 0}
+    failures = [{**idea, "kind": "trial"}] * 30 + [{**idea, "kind": "verdict", "label": judge.REJECTED,
+                                                    "reason": ""}]
     assert "paused" in pipeline.reason_not_to_run(failures)
     assert pipeline.reason_not_to_run([*failures, {"kind": "resume"}]) is None
     off = copy.deepcopy(pipeline.settings())
@@ -173,3 +175,22 @@ def test_an_idea_that_cannot_be_finished_does_not_block_new_ones(claude, monkeyp
     claude += [{"ideas": [IDEA]}, {"fatal": False, "argument": "x"}]
     results = pipeline.run()["results"]
     assert results["stuck"].startswith("unusable") and results["my_idea"] == judge.PASSED_HISTORY
+
+
+def test_an_idea_in_review_is_not_counted_as_a_failure():
+    entries = []
+    for i in range(3):
+        entries.append({"kind": "trial", "strategy": f"s{i}", "trial": str(i), "t": 0})
+        if i < 2:
+            entries.append({"kind": "verdict", "strategy": f"s{i}", "trial": str(i), "t": 0,
+                            "label": judge.REJECTED, "reason": ""})
+    assert pipeline.failures_in_a_row(entries) == 2
+
+
+def test_a_full_account_skips_the_search_without_an_alarm(claude, monkeypatch):
+    def used_up():
+        raise usage.LimitReached("paid extra usage")
+
+    judged(monkeypatch)
+    monkeypatch.setattr(claude_client, "limits", used_up)
+    assert pipeline.run() == {"ran": False, "reason": "paid extra usage", "results": {}}

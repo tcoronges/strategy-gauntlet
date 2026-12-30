@@ -209,3 +209,11 @@ def test_watchdog_fails_on_old_or_bad_status(watchdog):
     assert "hours old" in watchdog.problems(good, 1015 * 3600)[0]
     bad = {**good, "health": [{"name": "Live prices", "ok": False, "detail": "dead"}]}
     assert watchdog.problems(bad, 1010 * 3600) == ["Live prices: dead"]
+
+
+def test_last_sundays_ideas_are_not_reported_again():
+    data, day = summary.collect(), 86_400_000
+    idea = {"title": "Old idea", "label": "rejected", "reason": "", "development": None}
+    for age, shown in ((7 * day - 600_000, False), (600_000, True)):
+        data["strategies"] = [{**idea, "tested": data["t"] - age}]
+        assert ("Old idea" in weekly.text(data)) is shown

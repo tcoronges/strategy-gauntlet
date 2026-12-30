@@ -336,8 +336,10 @@ def test_day_loss_counts_from_the_last_equity_before_midnight(trader):
 def test_a_frozen_feed_is_noticed(trader, monkeypatch):
     clock = time.monotonic()
     monkeypatch.setattr(time, "monotonic", lambda: clock + 400)
+    seen = trader.market
     with pytest.raises(traders.FrozenFeed):
         trader.look()
+    assert trader.market is seen  # so old prices are not logged under a new time
     trader.api.prices["X"] = 101.0
     trader.look()
 

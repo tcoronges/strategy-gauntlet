@@ -15,10 +15,14 @@ RESERVED = {"pipeline_canary"}
 
 
 def failures_in_a_row(entries: list[dict]) -> int:
-    """Ideas tested since the last survivor, or since the owner last resumed the search."""
+    """Ideas that failed since the last survivor, or since the owner last resumed the search.
+
+    An idea still in review has not failed. Counting it could pause the search before it is finished.
+    """
+    in_review = {v["trial"] for v in judge.labels(entries).values() if v["label"] == judge.IN_REVIEW}
     count = 0
     for e in entries:
-        if e["kind"] == "trial":
+        if e["kind"] == "trial" and e["trial"] not in in_review:
             count += 1
         elif e["kind"] == "resume" or (e["kind"] == "verdict" and e["label"] == judge.PASSED_HISTORY):
             count = 0
@@ -175,8 +179,8 @@ def run(count: int | None = None) -> dict:
     judge.require_testable()
     cfg = settings()["research"]
     earlier = [e["usage"]["limits"] for e in ledger.of_kind("ai_run_finished", entries)]
-    budget = Budget(cfg["max_claude_calls_per_run"], usage.Meter(claude_client.limits(), earlier))
     try:
+        budget = Budget(cfg["max_claude_calls_per_run"], usage.Meter(claude_client.limits(), earlier))
         budget.meter.require_room()
     except usage.LimitReached as e:
         return {"ran": False, "reason": str(e), "results": {}}

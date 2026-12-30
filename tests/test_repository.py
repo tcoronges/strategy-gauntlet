@@ -7,6 +7,7 @@ import time
 import pytest
 
 from gauntlet import repository
+from gauntlet.report import health
 
 
 def git(folder, *arguments):
@@ -103,3 +104,19 @@ def test_a_failed_lookup_of_the_running_code_is_tried_again(monkeypatch):
     assert repository.running_code() == "unknown"
     monkeypatch.setattr(repository, "code_on_disk", lambda: "abc")
     assert repository.running_code() == "abc"
+
+
+def test_only_newer_code_on_github_raises_the_alarm(places, monkeypatch):
+    _, machine, laptop = places
+    monkeypatch.setattr(health, "git", repository.git)
+    monkeypatch.setattr(health, "code_on_disk", lambda: "abc")
+    assert health.matches_repository().ok
+    for name, ok in (("tests/test_a.py", True), ("docs/A.md", True), ("gauntlet/b.py", False)):
+        commit(laptop, name)
+        git(laptop, "push", "-q", "origin", "main")
+        git(machine, "fetch", "-q")
+        assert health.matches_repository().ok is ok, name
+    git(machine, "pull", "-q")
+    assert health.matches_repository().ok
+    (machine / "gauntlet" / "a.py").write_text("changed by hand")
+    assert not health.matches_repository().ok

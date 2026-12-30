@@ -46,3 +46,12 @@ def test_a_missing_head_is_only_accepted_right_after_the_first_entry():
     head.unlink()
     with pytest.raises(ledger.Tampered):
         ledger.read()
+
+
+@pytest.mark.parametrize("content", ["", "3", "x y", "0 abc"])
+def test_a_damaged_head_is_never_taken_for_a_complete_log(content):
+    for x in (1, 2, 3):
+        ledger.append("note", x=x)
+    ledger.config.LEDGER.with_suffix(".head").write_text(content)
+    with pytest.raises(ledger.Tampered, match="damaged"):
+        ledger.read()

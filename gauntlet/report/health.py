@@ -30,6 +30,7 @@ class Health:
 
 CLOCK_ERROR = 60           # seconds; a time further in the future than this means a wrong clock
 SERVICES = ("contexts", "paper", "dashboard")
+INSTALLED = ("gauntlet", "config", "strategies", "deploy", "pyproject.toml")  # what the machine runs from
 
 
 def recent(age: float, limit: float) -> bool:
@@ -140,12 +141,15 @@ def disk() -> Health:
 
 
 def matches_repository() -> Health:
-    """The running code must be exactly what is on GitHub (compared at the last daily fetch)."""
+    """The running code must be exactly what is on GitHub (compared at the last daily fetch).
+
+    Newer tests or documents on GitHub change nothing here, so they are no reason for an alarm.
+    """
     name = "Code matches GitHub"
     if changed := git("status", "--porcelain"):
         return Health(name, False, f"{len(changed.splitlines())} files differ")
     head, remote = git("rev-parse", "HEAD"), git("rev-parse", "origin/main")
-    if head != remote:
+    if head != remote and git("diff", "--name-only", head, remote, "--", *INSTALLED):
         return Health(name, False, f"this is {head[:7]}, GitHub has {remote[:7]}; run deploy/install.sh")
     current = code_on_disk()
     old = [s for s in SERVICES if (beat := status.read(s)) and beat.get("code") != current]
