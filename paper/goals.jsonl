@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"HYPE","weight":-0.05,"target_units":-0.22687405358213814,"decided":1798675786205,"pending":0}
-{"strategy":"pipeline_canary","coin":"LIT","weight":0.05,"target_units":6.1413743057120636,"decided":1798675786205,"pending":0}
+{"strategy":"pipeline_canary","coin":"SOL","weight":-0.05,"target_units":-0.24660110145721906,"decided":1798704557977,"pending":0}
+{"strategy":"pipeline_canary","coin":"LIT","weight":0.05,"target_units":5.917303745838853,"decided":1798718930949,"pending":0}

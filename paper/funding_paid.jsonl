@@ -372,3 +372,15 @@
 {"strategy":"pipeline_canary","coin":"LIT","t":1798696800000,"rate":1.25e-05,"amount":-0.00019014615}
 {"strategy":"pipeline_canary","coin":"HYPE","t":1798700400000,"rate":1.25e-05,"amount":0.000201137875}
 {"strategy":"pipeline_canary","coin":"LIT","t":1798700400000,"rate":1.25e-05,"amount":-0.0001884525}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798704000000,"rate":1.25e-05,"amount":0.00020102431250000003}
+{"strategy":"pipeline_canary","coin":"LIT","t":1798704000000,"rate":1.25e-05,"amount":-0.000186601875}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798707600000,"rate":-7.4704e-06,"amount":0.000113896407744}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798707600000,"rate":1.25e-05,"amount":0.0001898334375}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798711200000,"rate":3.6359e-06,"amount":-5.524677332e-05}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798711200000,"rate":5.8575e-06,"amount":8.886559687500001e-05}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798714800000,"rate":5.0014e-06,"amount":-7.55261414e-05}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798714800000,"rate":-2.5462e-06,"amount":-3.867919689e-05}
+{"strategy":"pipeline_canary","coin":"XRP","t":1798718400000,"rate":3.0298e-06,"amount":-4.5984486520000006e-05}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798718400000,"rate":6.1089e-06,"amount":9.368914485e-05}
+{"strategy":"pipeline_canary","coin":"LIT","t":1798722000000,"rate":1.25e-05,"amount":-0.00018903}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798722000000,"rate":1.25e-05,"amount":0.00019592625}
