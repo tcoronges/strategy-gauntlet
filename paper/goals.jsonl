@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"SOL","weight":-0.05,"target_units":-0.24660110145721906,"decided":1798704557977,"pending":0}
-{"strategy":"pipeline_canary","coin":"LIT","weight":0.05,"target_units":5.917303745838853,"decided":1798718930949,"pending":0}
+{"strategy":"pipeline_canary","coin":"ENA","weight":0.05,"target_units":122.12587443173804,"decided":1798733261966,"pending":0}
+{"strategy":"pipeline_canary","coin":"NEAR","weight":-0.05,"target_units":-5.875179974134614,"decided":1798733261966,"pending":0}

@@ -48,3 +48,4 @@
 {"strategy":"pipeline_canary","bar":1798675200000,"made":1798690137498,"status":"on time","weights":"{\"HYPE\": -0.05, \"LIT\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798689600000,"made":1798704557977,"status":"on time","weights":"{\"SOL\": -0.05, \"XRP\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798704000000,"made":1798718930949,"status":"on time","weights":"{\"LIT\": 0.05, \"SOL\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798718400000,"made":1798733261966,"status":"on time","weights":"{\"ENA\": 0.05, \"NEAR\": -0.05}"}
