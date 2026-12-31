@@ -43,3 +43,5 @@
 {"strategy":"pipeline_canary","bar":1798603200000,"made":1798618087997,"status":"on time","weights":"{\"HYPE\": -0.05, \"PUMP\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798617600000,"made":1798632491768,"status":"on time","weights":"{\"PUMP\": 0.05, \"ZEC\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798632000000,"made":1798646908829,"status":"on time","weights":"{\"LIT\": 0.05, \"ZEC\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798646400000,"made":1798661306369,"status":"on time","weights":"{\"STRK\": 0.05, \"ZEC\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798660800000,"made":1798675786205,"status":"on time","weights":"{\"HYPE\": -0.05, \"LIT\": 0.05}"}
