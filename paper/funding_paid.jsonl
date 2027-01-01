@@ -410,3 +410,13 @@
 {"strategy":"pipeline_canary","coin":"PUMP","t":1798765200000,"rate":1.25e-05,"amount":0.00018546060000000002}
 {"strategy":"pipeline_canary","coin":"BTC","t":1798768800000,"rate":8.4603e-06,"amount":-0.00012484103282999997}
 {"strategy":"pipeline_canary","coin":"PUMP","t":1798768800000,"rate":1.25e-05,"amount":0.00018343260000000002}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798772400000,"rate":1.25e-05,"amount":-0.0001850175}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798772400000,"rate":1.25e-05,"amount":0.0001859676}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798776000000,"rate":1.25e-05,"amount":-0.00018458249999999998}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798776000000,"rate":1.25e-05,"amount":0.0001832298}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798779600000,"rate":1.25e-05,"amount":-0.000184335}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798779600000,"rate":1.25e-05,"amount":0.0001836861}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798783200000,"rate":1.25e-05,"amount":-0.00018437887499999996}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798783200000,"rate":1.25e-05,"amount":0.00018378750000000002}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798786800000,"rate":1.25e-05,"amount":-0.00018515925}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798786800000,"rate":1.25e-05,"amount":0.00018409170000000002}
