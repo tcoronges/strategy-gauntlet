@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"BTC","units":0.0003,"mark":49366.0,"opened":1798762091846,"side":1,"notional":14.827799999999998,"pnl":-0.025905810532830073,"costs":0.0068225099999999995,"funding":-0.0012333005328299996,"last_funding":1798786800000}
-{"strategy":"pipeline_canary","coin":"PUMP","units":-4056.0,"mark":0.003625,"opened":1798762094237,"side":-1,"notional":14.974752,"pnl":0.266303017499999,"costs":0.00876663840000027,"funding":0.0012896559,"last_funding":1798786800000}
+{"strategy":"pipeline_canary","coin":"ETH","units":0.0094,"mark":1619.4,"opened":1798790914567,"side":1,"notional":15.04658,"pnl":0.16873482550092325,"costs":0.007240960999999572,"funding":-0.0002742134990772,"last_funding":1798808400000}
+{"strategy":"pipeline_canary","coin":"ENA","units":-116.0,"mark":0.12893,"opened":1798805300648,"side":-1,"notional":15.015039999999999,"pnl":0.05258967300000121,"costs":0.00733676800000058,"funding":0.000186441,"last_funding":1798808400000}

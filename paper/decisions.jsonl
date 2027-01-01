@@ -52,3 +52,5 @@
 {"strategy":"pipeline_canary","bar":1798732800000,"made":1798747687284,"status":"on time","weights":"{\"ENA\": 0.05, \"NEAR\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798747200000,"made":1798762084914,"status":"on time","weights":"{\"BTC\": 0.05, \"PUMP\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798761600000,"made":1798776517387,"status":"on time","weights":"{\"BTC\": 0.05, \"PUMP\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798776000000,"made":1798790907665,"status":"on time","weights":"{\"ETH\": 0.05, \"STRK\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798790400000,"made":1798805296039,"status":"on time","weights":"{\"ENA\": -0.05, \"ETH\": 0.05}"}
