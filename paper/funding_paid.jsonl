@@ -408,3 +408,5 @@
 {"strategy":"pipeline_canary","coin":"NEAR","t":1798761600000,"rate":1.25e-05,"amount":0.000184633125}
 {"strategy":"pipeline_canary","coin":"BTC","t":1798765200000,"rate":1.25e-05,"amount":-0.00018498637499999999}
 {"strategy":"pipeline_canary","coin":"PUMP","t":1798765200000,"rate":1.25e-05,"amount":0.00018546060000000002}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798768800000,"rate":8.4603e-06,"amount":-0.00012484103282999997}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798768800000,"rate":1.25e-05,"amount":0.00018343260000000002}

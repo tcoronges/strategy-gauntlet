@@ -1,21 +1,21 @@
 {
- "t": 1798766719.6416473,
- "ok": false,
+ "t": 1798771517.1372159,
+ "ok": true,
  "health": [
   {
    "name": "Live prices",
    "ok": true,
-   "detail": "last ran 30 s ago. 177 coins, 176 changed"
+   "detail": "last ran 58 s ago. 177 coins, 171 changed"
   },
   {
    "name": "Order books",
    "ok": true,
-   "detail": "last ran 7 min ago. 177 of 177 books fresh"
+   "detail": "last ran 79 s ago. 177 of 177 books fresh"
   },
   {
    "name": "Paper trader",
    "ok": true,
-   "detail": "last ran 28 s ago. 1 active accounts"
+   "detail": "last ran 58 s ago. 1 active accounts"
   },
   {
    "name": "Paper accounts",
@@ -45,22 +45,22 @@
   {
    "name": "Daily job",
    "ok": true,
-   "detail": "last ran 0 s ago. every step finished"
+   "detail": "last ran 80 min ago. every step finished"
   },
   {
    "name": "Weekly idea search",
    "ok": true,
-   "detail": "last ran 116 h ago. no search: the weekly limit on runs has been reached"
+   "detail": "last ran 117 h ago. no search: the weekly limit on runs has been reached"
   },
   {
    "name": "Trial log",
    "ok": true,
-   "detail": "14 entries, hash chain intact"
+   "detail": "15 entries, hash chain intact"
   },
   {
    "name": "Code matches GitHub",
-   "ok": false,
-   "detail": "this is e7d1c40, GitHub has b35faf8; run deploy/install.sh"
+   "ok": true,
+   "detail": "running 6c618bc"
   },
   {
    "name": "Disk space",
