@@ -396,3 +396,15 @@
 {"strategy":"pipeline_canary","coin":"NEAR","t":1798740000000,"rate":1.25e-05,"amount":0.00018684562500000001}
 {"strategy":"pipeline_canary","coin":"ENA","t":1798743600000,"rate":8.3245e-06,"amount":-0.000124049118405}
 {"strategy":"pipeline_canary","coin":"NEAR","t":1798743600000,"rate":1.25e-05,"amount":0.00018617155000000003}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798747200000,"rate":1.25e-05,"amount":-0.00018612625}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798747200000,"rate":1.25e-05,"amount":0.00018467368750000002}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798750800000,"rate":1.25e-05,"amount":-0.00018612625}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798750800000,"rate":1.25e-05,"amount":0.0001863094625}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798754400000,"rate":1.25e-05,"amount":-0.000187488075}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798754400000,"rate":1.25e-05,"amount":0.00018516412500000002}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798758000000,"rate":1.25e-05,"amount":-0.00018719375}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798758000000,"rate":1.25e-05,"amount":0.000186403125}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798761600000,"rate":1.25e-05,"amount":-0.0001867515}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798761600000,"rate":1.25e-05,"amount":0.000184633125}
+{"strategy":"pipeline_canary","coin":"BTC","t":1798765200000,"rate":1.25e-05,"amount":-0.00018498637499999999}
+{"strategy":"pipeline_canary","coin":"PUMP","t":1798765200000,"rate":1.25e-05,"amount":0.00018546060000000002}

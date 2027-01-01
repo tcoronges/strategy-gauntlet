@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"ENA","weight":0.05,"target_units":122.12587443173804,"decided":1798733261966,"pending":0}
-{"strategy":"pipeline_canary","coin":"NEAR","weight":-0.05,"target_units":-5.875179974134614,"decided":1798733261966,"pending":0}
+{"strategy":"pipeline_canary","coin":"BTC","weight":0.05,"target_units":0.0003030204340967695,"decided":1798762084913,"pending":0}
+{"strategy":"pipeline_canary","coin":"PUMP","weight":-0.05,"target_units":-4056.058188685876,"decided":1798762084914,"pending":0}

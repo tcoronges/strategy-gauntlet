@@ -49,3 +49,5 @@
 {"strategy":"pipeline_canary","bar":1798689600000,"made":1798704557977,"status":"on time","weights":"{\"SOL\": -0.05, \"XRP\": 0.05}"}
 {"strategy":"pipeline_canary","bar":1798704000000,"made":1798718930949,"status":"on time","weights":"{\"LIT\": 0.05, \"SOL\": -0.05}"}
 {"strategy":"pipeline_canary","bar":1798718400000,"made":1798733261966,"status":"on time","weights":"{\"ENA\": 0.05, \"NEAR\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798732800000,"made":1798747687284,"status":"on time","weights":"{\"ENA\": 0.05, \"NEAR\": -0.05}"}
+{"strategy":"pipeline_canary","bar":1798747200000,"made":1798762084914,"status":"on time","weights":"{\"BTC\": 0.05, \"PUMP\": -0.05}"}
