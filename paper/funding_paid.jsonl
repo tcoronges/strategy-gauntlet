@@ -432,3 +432,15 @@
 {"strategy":"pipeline_canary","coin":"STRK","t":1798804800000,"rate":1.25e-05,"amount":0.000197866625}
 {"strategy":"pipeline_canary","coin":"ENA","t":1798808400000,"rate":1.25e-05,"amount":0.000186441}
 {"strategy":"pipeline_canary","coin":"ETH","t":1798808400000,"rate":7.294e-06,"amount":-0.000110856371024}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798812000000,"rate":1.25e-05,"amount":0.00018697750000000002}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798812000000,"rate":8.1933e-06,"amount":-0.000125002474311}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798815600000,"rate":1.25e-05,"amount":0.0001831292}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798815600000,"rate":6.9141e-06,"amount":-0.0001049415045618}
+{"strategy":"pipeline_canary","coin":"ENA","t":1798819200000,"rate":1.25e-05,"amount":0.00018167050000000002}
+{"strategy":"pipeline_canary","coin":"ETH","t":1798819200000,"rate":1.8726e-06,"amount":-2.8457864748000005e-05}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798822800000,"rate":0.0001168493,"amount":0.0017777882507424001}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798822800000,"rate":1.25e-05,"amount":-0.00012925}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798826400000,"rate":0.0001478891,"amount":0.00224881644351}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798826400000,"rate":1.25e-05,"amount":-0.0001303789875}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798830000000,"rate":0.0002014082,"amount":0.0030141840846936}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798830000000,"rate":1.25e-05,"amount":-0.00012833750000000002}

@@ -64,3 +64,5 @@
 {"id":64,"strategy":"pipeline_canary","coin":"BTC","side":1,"opened":1798762091846,"closed":1798790909922,"notional":14.827799999999998,"pnl":-0.02915713853283008,"costs":0.01363854,"funding":-0.0014185985328299996}
 {"id":65,"strategy":"pipeline_canary","coin":"PUMP","side":-1,"opened":1798762094237,"closed":1798790912270,"notional":14.974752,"pnl":0.3369676635000004,"costs":0.01737630959999878,"funding":0.0014719731000000002}
 {"id":66,"strategy":"pipeline_canary","coin":"STRK","side":-1,"opened":1798790916850,"closed":1798805298369,"notional":15.002126,"pnl":-0.8517541853500007,"costs":0.017691301400001167,"funding":0.00076511605}
+{"id":67,"strategy":"pipeline_canary","coin":"ETH","side":1,"opened":1798790914567,"closed":1798819719422,"notional":15.04658,"pnl":0.14471397565730074,"costs":0.014553409000001282,"funding":-0.000532615342698}
+{"id":68,"strategy":"pipeline_canary","coin":"ENA","side":-1,"opened":1798805300648,"closed":1798819721673,"notional":15.015039999999999,"pnl":0.400370514200001,"costs":0.01448770399999794,"funding":0.0007382182}

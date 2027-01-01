@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"ETH","units":0.0094,"mark":1619.4,"opened":1798790914567,"side":1,"notional":15.04658,"pnl":0.16873482550092325,"costs":0.007240960999999572,"funding":-0.0002742134990772,"last_funding":1798808400000}
-{"strategy":"pipeline_canary","coin":"ENA","units":-116.0,"mark":0.12893,"opened":1798805300648,"side":-1,"notional":15.015039999999999,"pnl":0.05258967300000121,"costs":0.00733676800000058,"funding":0.000186441,"last_funding":1798808400000}
+{"strategy":"pipeline_canary","coin":"VVV","units":-0.39,"mark":38.331,"opened":1798819723935,"side":-1,"notional":15.00837,"pnl":0.059567022278943574,"costs":0.011238766500002018,"funding":0.007040788778946,"last_funding":1798830000000}
+{"strategy":"pipeline_canary","coin":"ZEC","units":0.01,"mark":1020.2,"opened":1798819726194,"side":1,"notional":10.287,"pnl":-0.09001711648750002,"costs":0.005129149999999545,"funding":-0.0003879664875,"last_funding":1798830000000}
