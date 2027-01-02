@@ -68,3 +68,5 @@
 {"id":68,"strategy":"pipeline_canary","coin":"ENA","side":-1,"opened":1798805300648,"closed":1798819721673,"notional":15.015039999999999,"pnl":0.400370514200001,"costs":0.01448770399999794,"funding":0.0007382182}
 {"id":69,"strategy":"pipeline_canary","coin":"VVV","side":-1,"opened":1798819723935,"closed":1798834104272,"notional":15.00837,"pnl":0.0101202895556856,"costs":0.018571215000002042,"funding":0.009581504555688}
 {"id":70,"strategy":"pipeline_canary","coin":"ZEC","side":1,"opened":1798819726194,"closed":1798848508586,"notional":10.287,"pnl":-0.3601198386757408,"costs":0.0096507099999995,"funding":-0.00081912867574}
+{"id":71,"strategy":"pipeline_canary","coin":"STRK","side":-1,"opened":1798834106574,"closed":1798862903033,"notional":14.975375999999999,"pnl":1.3399068089999993,"costs":0.014733708399999277,"funding":0.0013765174000000002}
+{"id":72,"strategy":"pipeline_canary","coin":"HYPE","side":1,"opened":1798848510941,"closed":1798862905304,"notional":15.24798,"pnl":-0.13864288880296194,"costs":0.0138867519999948,"funding":0.0004238631970364}
