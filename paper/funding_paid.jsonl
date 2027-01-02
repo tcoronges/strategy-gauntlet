@@ -444,3 +444,15 @@
 {"strategy":"pipeline_canary","coin":"ZEC","t":1798826400000,"rate":1.25e-05,"amount":-0.0001303789875}
 {"strategy":"pipeline_canary","coin":"VVV","t":1798830000000,"rate":0.0002014082,"amount":0.0030141840846936}
 {"strategy":"pipeline_canary","coin":"ZEC","t":1798830000000,"rate":1.25e-05,"amount":-0.00012833750000000002}
+{"strategy":"pipeline_canary","coin":"VVV","t":1798833600000,"rate":0.0001692602,"amount":0.002540715776742}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798833600000,"rate":1.25e-05,"amount":-0.00012909500000000002}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798837200000,"rate":1.25e-05,"amount":0.00018430300000000003}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798837200000,"rate":1.25e-05,"amount":-0.00012780000000000002}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798840800000,"rate":1.25e-05,"amount":0.00017708}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798840800000,"rate":7.9967e-06,"amount":-8.030286139999999e-05}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798844400000,"rate":1.25e-05,"amount":0.0001730025}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798844400000,"rate":1.25e-05,"amount":-0.00012480562500000002}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798848000000,"rate":1.25e-05,"amount":0.0001703696}
+{"strategy":"pipeline_canary","coin":"ZEC","t":1798848000000,"rate":-3.0972e-06,"amount":3.0841298160000004e-05}
+{"strategy":"pipeline_canary","coin":"HYPE","t":1798851600000,"rate":7.6326e-06,"amount":-0.00011589678727440001}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798851600000,"rate":1.25e-05,"amount":0.00016706100000000003}

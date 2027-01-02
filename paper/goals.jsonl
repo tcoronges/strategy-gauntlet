@@ -1,2 +1,2 @@
-{"strategy":"pipeline_canary","coin":"VVV","weight":-0.05,"target_units":-0.3885003941943025,"decided":1798819717113,"pending":0}
-{"strategy":"pipeline_canary","coin":"ZEC","weight":0.05,"target_units":0.014563758820774066,"decided":1798819717113,"pending":0}
+{"strategy":"pipeline_canary","coin":"STRK","weight":-0.05,"target_units":-186.40928681267596,"decided":1798834101976,"pending":0}
+{"strategy":"pipeline_canary","coin":"HYPE","weight":0.05,"target_units":0.21677217312688926,"decided":1798848506138,"pending":0}
