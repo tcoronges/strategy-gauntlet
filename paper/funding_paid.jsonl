@@ -480,3 +480,15 @@
 {"strategy":"pipeline_canary","coin":"STRK","t":1798891200000,"rate":1.25e-05,"amount":0.000182216375}
 {"strategy":"pipeline_canary","coin":"SOL","t":1798894800000,"rate":-5.055e-06,"amount":7.556594135999999e-05}
 {"strategy":"pipeline_canary","coin":"STRK","t":1798894800000,"rate":1.25e-05,"amount":0.00017925490000000004}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798898400000,"rate":4.9639e-06,"amount":-7.420385193000001e-05}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798898400000,"rate":1.25e-05,"amount":0.00017908357500000003}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798902000000,"rate":-2.3311e-06,"amount":3.4574175870000005e-05}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798902000000,"rate":1.25e-05,"amount":0.00017766402500000002}
+{"strategy":"pipeline_canary","coin":"SOL","t":1798905600000,"rate":2.2531e-06,"amount":-3.347295484e-05}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798905600000,"rate":1.25e-05,"amount":0.00017964650000000003}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798909200000,"rate":1.25e-05,"amount":-0.00018700500000000002}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798909200000,"rate":1.25e-05,"amount":0.00017421305}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798912800000,"rate":1.25e-05,"amount":-0.000192675}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798912800000,"rate":1.25e-05,"amount":0.00017812905000000003}
+{"strategy":"pipeline_canary","coin":"NEAR","t":1798916400000,"rate":1.25e-05,"amount":-0.00019012500000000003}
+{"strategy":"pipeline_canary","coin":"STRK","t":1798916400000,"rate":1.25e-05,"amount":0.00017565707500000001}
