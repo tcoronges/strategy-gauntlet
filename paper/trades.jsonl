@@ -70,3 +70,5 @@
 {"id":70,"strategy":"pipeline_canary","coin":"ZEC","side":1,"opened":1798819726194,"closed":1798848508586,"notional":10.287,"pnl":-0.3601198386757408,"costs":0.0096507099999995,"funding":-0.00081912867574}
 {"id":71,"strategy":"pipeline_canary","coin":"STRK","side":-1,"opened":1798834106574,"closed":1798862903033,"notional":14.975375999999999,"pnl":1.3399068089999993,"costs":0.014733708399999277,"funding":0.0013765174000000002}
 {"id":72,"strategy":"pipeline_canary","coin":"HYPE","side":1,"opened":1798848510941,"closed":1798862905304,"notional":15.24798,"pnl":-0.13864288880296194,"costs":0.0138867519999948,"funding":0.0004238631970364}
+{"id":73,"strategy":"pipeline_canary","coin":"XRP","side":-1,"opened":1798862907591,"closed":1798877316027,"notional":15.1641,"pnl":0.10713563791061263,"costs":0.013803068999999044,"funding":-0.0006512930893875}
+{"id":74,"strategy":"pipeline_canary","coin":"ZEC","side":1,"opened":1798862909930,"closed":1798877318394,"notional":19.104200000000002,"pnl":-1.2827309275000014,"costs":0.017524440000001456,"funding":-0.0009064875000000002}
